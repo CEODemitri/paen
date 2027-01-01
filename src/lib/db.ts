@@ -661,13 +661,12 @@ export function isUserSupporter(user: User | null): boolean {
 
 export function updateUserSupporterTier(
   user: User,
-  tier: "free" | "supporter",
-  amount?: 1.99 | 2.99
+  tier: "free" | "supporter"
 ): User {
   const updated: User = {
     ...user,
     supporterTier: tier,
-    supporterAmount: tier === "supporter" ? amount ?? 2.99 : undefined,
+    supporterAmount: tier === "supporter" ? 2.99 : undefined,
     supporterSince:
       tier === "supporter"
         ? user.supporterSince ||

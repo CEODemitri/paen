@@ -117,7 +117,7 @@ export default function QandAView({
         ) : (
           <div className="mt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <p className="text-sm text-[#5B564F] dark:text-[#A4B4CB] leading-relaxed max-w-xl">
-              Anyone can read all answered questions and upvote open ones. Submitting new direct questions is a thank-you perk for Supporters ($1.99 or $2.99/mo).
+              Anyone can read all answered questions and upvote open ones. Submitting new direct questions is a thank-you perk for Supporters ($2.99/mo).
             </p>
             <div className="flex items-center gap-2 shrink-0">
               {!currentUser && (

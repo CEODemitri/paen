@@ -865,7 +865,7 @@ export default function ArticleDetail({
                 Every essay on Huemour is free forever.
               </h4>
               <p className={`text-sm mt-1 leading-relaxed ${mutedText}`}>
-                If this piece brought you clarity, support independent journalism from $1.99/mo (never more than $2.99) to unlock unlimited highlights, Notebook export, and direct Q&A.
+                If this piece brought you clarity, support independent journalism for $2.99/mo to unlock unlimited highlights, Notebook export, and direct Q&A.
               </p>
             </div>
             <button
@@ -1011,7 +1011,7 @@ export default function ArticleDetail({
                 You’ve used all {FREE_HIGHLIGHT_LIMIT} free highlights.
               </p>
               <p className="text-[#635E56] leading-relaxed">
-                Supporters ($1.99 or $2.99/mo) unlock unlimited highlights, margin notes, and Notebook export.
+                Supporters ($2.99/mo) unlock unlimited highlights, margin notes, and Notebook export.
               </p>
               <div className="flex items-center justify-between pt-1">
                 <button

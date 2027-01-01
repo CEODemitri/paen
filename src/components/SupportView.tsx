@@ -5,11 +5,13 @@ import { Check, Heart } from "lucide-react";
 interface SupportViewProps {
   currentUser: User | null;
   isSupporter: boolean;
-  onActivateSupporter: (amount: 1.99 | 2.99) => void;
+  onActivateSupporter: () => void;
   onCancelSupporter: () => void;
   onSendTip: (amount: number, message?: string) => void;
   onOpenAuth: () => void;
 }
+
+const SUPPORTER_MONTHLY_PRICE = 2.99;
 
 export default function SupportView({
   currentUser,
@@ -19,7 +21,6 @@ export default function SupportView({
   onSendTip,
   onOpenAuth,
 }: SupportViewProps) {
-  const [selectedMonthly, setSelectedMonthly] = useState<1.99 | 2.99>(2.99);
   const [tipPreset, setTipPreset] = useState<number>(5);
   const [customTip, setCustomTip] = useState("");
   const [tipMessage, setTipMessage] = useState("");
@@ -37,8 +38,8 @@ export default function SupportView({
       onOpenAuth();
       return;
     }
-    onActivateSupporter(selectedMonthly);
-    notify(`Thank you! Supporter mode ($${selectedMonthly.toFixed(2)}/mo preview) is now active.`);
+    onActivateSupporter();
+    notify(`Thank you! Supporter mode ($${SUPPORTER_MONTHLY_PRICE.toFixed(2)}/mo preview) is now active.`);
   };
 
   const handleTipSubmit = (e: React.FormEvent) => {
@@ -62,7 +63,7 @@ export default function SupportView({
           Every article on Huemour is free forever.
         </h1>
         <p className="mt-4 text-base sm:text-lg text-[#5B564F] dark:text-[#A4B4CB] leading-relaxed">
-          We never lock reporting behind paywalls. If you’d like to help fund thoughtful, independent writing—and unlock a few extra reading tools—supporting starts at $1.99 a month and will never exceed $2.99.
+          We never lock reporting behind paywalls. If you’d like to help fund thoughtful, independent writing—and unlock a few extra reading tools—Supporter membership is a simple flat $2.99 a month.
         </p>
       </div>
 
@@ -112,38 +113,24 @@ export default function SupportView({
           </div>
         </div>
 
-        {/* Supporter Tier (capped at $2.99) */}
+        {/* Supporter Tier (flat $2.99/mo) */}
         <div className="p-8 rounded-lg bg-[#F5F8F6] dark:bg-[#14233A] border border-[#2F5A45]/40 dark:border-[#8CB5F0]/45 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-[#2F5A45] dark:text-[#8CB5F0]">Supporter</span>
-              <span className="text-xs text-[#635E56] dark:text-[#9CB0CA]">Max $2.99/mo</span>
+              <span className="text-xs text-[#635E56] dark:text-[#9CB0CA]">One flat price</span>
             </div>
 
             <div className="mt-2 flex items-baseline gap-2">
               <span className="font-serif text-4xl font-semibold text-[#1C1917] dark:text-[#EDF2F8] tabular-nums">
-                ${selectedMonthly.toFixed(2)}
+                ${SUPPORTER_MONTHLY_PRICE.toFixed(2)}
               </span>
               <span className="text-sm text-[#635E56] dark:text-[#9CB0CA]">/ month</span>
             </div>
 
-            {/* Amount Selector */}
-            <div className="mt-4 flex items-center gap-2">
-              {([1.99, 2.99] as const).map((amt) => (
-                <button
-                  key={amt}
-                  type="button"
-                  onClick={() => setSelectedMonthly(amt)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-medium border transition-colors tabular-nums ${
-                    selectedMonthly === amt
-                      ? "bg-[#2F5A45] text-white border-[#2F5A45] dark:bg-[#8CB5F0] dark:text-[#0C1422] dark:border-[#8CB5F0]"
-                      : "bg-white border-[#DFD8CC] text-[#524E47] hover:border-[#2F5A45] dark:bg-[#0E1828] dark:border-[#2A3E5D] dark:text-[#C0CEE2] dark:hover:border-[#8CB5F0]"
-                  }`}
-                >
-                  ${amt.toFixed(2)} / mo
-                </button>
-              ))}
-            </div>
+            <p className="text-sm text-[#524E47] dark:text-[#B4C4D8] mt-3 leading-relaxed">
+              Full reading tools and direct access to the desk for one simple monthly rate.
+            </p>
 
             <ul className="mt-6 space-y-3 text-sm text-[#1C1917] dark:text-[#EDF2F8]">
               {[
@@ -169,7 +156,7 @@ export default function SupportView({
             ) : isSupporter ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="text-xs text-[#2F5A45] dark:text-[#8CB5F0] font-medium">
-                  Active supporter (${(currentUser?.supporterAmount || 2.99).toFixed(2)}/mo)
+                  Active supporter (${SUPPORTER_MONTHLY_PRICE.toFixed(2)}/mo)
                   {currentUser?.supporterSince ? ` · since ${currentUser.supporterSince}` : ""}
                 </div>
                 <button
@@ -187,7 +174,7 @@ export default function SupportView({
                 onClick={handleJoinSupporter}
                 className="w-full py-2.5 px-5 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:hover:bg-[#A6C7F5] dark:text-[#0C1422] text-sm font-medium transition-colors"
               >
-                {currentUser ? `Become a Supporter — $${selectedMonthly.toFixed(2)}/mo` : "Sign in to support"}
+                {currentUser ? `Become a Supporter — $${SUPPORTER_MONTHLY_PRICE.toFixed(2)}/mo` : "Sign in to support"}
               </button>
             )}
           </div>
@@ -264,7 +251,7 @@ export default function SupportView({
         </div>
         <div>
           <h3 className="font-serif text-xl font-semibold text-[#1C1917] dark:text-[#EDF2F8] mb-2">
-            Capped at $2.99/mo
+            Flat $2.99/mo
           </h3>
           <p className="text-[#5B564F] dark:text-[#A4B4CB] leading-relaxed">
             Thoughtful journalism shouldn’t feel like a luxury. Keeping support gentle lets more people join in.

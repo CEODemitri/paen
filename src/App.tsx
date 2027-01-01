@@ -368,12 +368,12 @@ function App() {
   };
 
   // Supporter Membership & Voluntary Tips (Local Preview Mode)
-  const handleActivateSupporter = (amount: 1.99 | 2.99) => {
+  const handleActivateSupporter = () => {
     if (!currentUser) {
       setIsAuthModalOpen(true);
       return;
     }
-    const updatedUser = updateUserSupporterTier(currentUser, "supporter", amount);
+    const updatedUser = updateUserSupporterTier(currentUser, "supporter");
     setCurrentUserState(updatedUser);
   };
 

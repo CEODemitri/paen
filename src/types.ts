@@ -18,7 +18,7 @@ export interface User {
   createdAt: string;
   requestedRole?: UserRole;
   supporterTier?: SupporterTier;
-  supporterAmount?: 1.99 | 2.99;
+  supporterAmount?: 2.99;
   supporterSince?: string;
 }
 

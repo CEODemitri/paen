@@ -1,6 +1,6 @@
 {
-  "name": "Paen Natura",
-  "description": "The Botanical & Ecological Journal of Earth Systems & Planetary Preservation",
+  "name": "Huemour",
+  "description": "Independent journalism sharing wisdom, thoughtful inquiry, and grounded knowledge for everyday clarity and living well.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

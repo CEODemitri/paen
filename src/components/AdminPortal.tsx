@@ -195,22 +195,17 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
   return (
     <div className="w-full bg-[#fafaf8] dark:bg-[#0c0d10] min-h-screen text-zinc-900 dark:text-zinc-100 font-sans pb-24">
       {/* Top Banner */}
-      <div className="bg-[#121a15] text-[#cfc5b6] px-6 py-4 border-b border-[#1c2a21] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bg-white text-[#1C1917] px-6 py-4 border-b border-[#E6E0D6] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded bg-amber-500/20 border border-amber-500/40 flex items-center justify-center">
-            <Shield className="w-4 h-4 text-amber-400" />
+          <div className="w-9 h-9 rounded-md bg-[#2F5A45]/10 flex items-center justify-center">
+            <Shield className="w-4 h-4 text-[#2F5A45]" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="font-mono text-sm uppercase tracking-widest text-amber-400 font-bold">
-                PAEN SITE MANAGEMENT
-              </h1>
-              <span className="px-2 py-0.5 text-[8.5px] font-mono uppercase tracking-widest bg-emerald-950 text-emerald-300 border border-emerald-500/30 font-bold">
-                OPERATIONAL DESK
-              </span>
-            </div>
-            <p className="text-[10.5px] font-mono text-zinc-400">
-              Users • Hero Video • Volume & Edition Controls
+            <h1 className="font-serif text-xl font-semibold text-[#1C1917] leading-tight">
+              Huemour Admin Desk
+            </h1>
+            <p className="text-xs text-[#635E56]">
+              Users, welcome video, volume number, and passcode
             </p>
           </div>
         </div>
@@ -219,10 +214,10 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
           {onExit && (
             <button
               onClick={onExit}
-              className="flex items-center gap-2 px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 text-[10.5px] font-mono uppercase tracking-wider font-bold transition-all shadow-sm rounded-sm"
+              className="flex items-center gap-2 px-4 py-2 rounded-md bg-[#FAF8F4] hover:bg-[#F3EFE7] text-[#1C1917] border border-[#DFD8CC] text-xs font-medium transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-amber-400" />
-              <span>← Return to Journal</span>
+              <ArrowLeft className="w-3.5 h-3.5 text-[#2F5A45]" />
+              <span>Return to Journal</span>
             </button>
           )}
         </div>
@@ -464,7 +459,7 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                 </span>
                 <h3 className="font-serif text-xl font-bold text-foreground">Hero Background Video</h3>
                 <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
-                  The primary background video that loops across the NATURUA masthead hero section.
+                  The subtle looping video displayed softly behind the Huemour welcome banner.
                 </p>
               </div>
 
@@ -551,12 +546,12 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                 <div className="text-[9px] font-mono uppercase tracking-wider text-zinc-400 font-bold">
                   Live Masthead Display Preview:
                 </div>
-                <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-2 text-[10px] font-mono">
-                  <span className="font-bold text-zinc-700 dark:text-zinc-300">
-                    PAEN / <span className="text-amber-600 dark:text-amber-400">{issueEdition || "SPECIAL FIELD EDITION"}</span>
+                <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-2 text-xs">
+                  <span className="font-medium text-[#1C1917]">
+                    Huemour · <span className="text-[#2F5A45]">{issueEdition || "Wisdom & Grounded Knowledge"}</span>
                   </span>
-                  <span className="px-2 py-0.5 bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-bold">
-                    {volumeNumber || "VOL. 1"}
+                  <span className="px-2 py-0.5 rounded bg-[#F3EFE7] text-[#1C1917] font-medium">
+                    {volumeNumber || "Volume 1"}
                   </span>
                 </div>
               </div>

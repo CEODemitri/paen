@@ -74,7 +74,7 @@ export default function AuthorPortal({
       author: currentUser.name,
       authorId: currentUser.id,
       authorImage: currentUser.avatarUrl || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=150&auto=format&fit=crop",
-      authorBio: currentUser.bio || `${currentUser.name} is an active field contributor with ${currentUser.institution || "Paen Natura"}.`,
+      authorBio: currentUser.bio || `${currentUser.name} is a contributor at ${currentUser.institution || "Huemour"}.`,
       imageUrl: finalImage,
       date: new Date().toLocaleDateString("en-US", {
         month: "long",

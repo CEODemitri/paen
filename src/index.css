@@ -3,13 +3,13 @@
 @tailwind utilities;
 
 :root {
-  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   line-height: 1.6;
   font-weight: 400;
 
-  color-scheme: light dark;
-  color: #121a15;
-  background-color: #f4f3ec;
+  color-scheme: light;
+  color: #1c1917;
+  background-color: #faf8f4;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -17,7 +17,7 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Custom organic sleek scrollbars */
+/* Subtle calm scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -26,60 +26,59 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(180, 160, 130, 0.3);
+  background: rgba(120, 113, 108, 0.25);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(180, 160, 130, 0.6);
+  background: rgba(120, 113, 108, 0.45);
 }
 
-/* Beautiful custom content selection */
 ::selection {
-  background-color: rgba(217, 119, 6, 0.15);
+  background-color: rgba(47, 90, 69, 0.14);
   color: inherit;
 }
 
 @layer base {
   :root {
-    --background: 55 18% 95%; /* Elegant soft linen parchment #f4f3ec */
-    --foreground: 145 18% 11%; /* Rich pine black #121a15 */
+    --background: 40 33% 97%; /* Warm sunlit alabaster #faf8f4 */
+    --foreground: 24 10% 10%; /* Deep warm charcoal #1c1917 */
     --card: 0 0% 100%;
-    --card-foreground: 145 18% 11%;
+    --card-foreground: 24 10% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 145 18% 11%;
-    --primary: 145 35% 15%; /* Moss spruce #172a1e */
-    --primary-foreground: 55 18% 95%;
-    --secondary: 60 12% 90%; /* Soft warm leaf-dust */
-    --secondary-foreground: 145 35% 15%;
-    --muted: 60 8% 86%;
-    --muted-foreground: 145 10% 38%; /* Soft sage forest dust */
-    --accent: 38 65% 42%; /* Ochre leaf gold */
-    --accent-foreground: 145 18% 11%;
-    --destructive: 0 75% 55%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 55 12% 84%; /* Organic bark line */
-    --input: 55 12% 84%;
-    --ring: 145 35% 20%;
-    --radius: 0rem; /* Elegant sharp classic newspaper borders */
+    --popover-foreground: 24 10% 10%;
+    --primary: 151 31% 27%; /* Calm forest sage #2f5a45 */
+    --primary-foreground: 40 33% 97%;
+    --secondary: 38 25% 93%; /* Soft warm limestone */
+    --secondary-foreground: 24 10% 15%;
+    --muted: 38 20% 91%;
+    --muted-foreground: 30 7% 37%; /* Warm stone gray #635e56 */
+    --accent: 25 53% 40%; /* Restrained terracotta ochre #9a5b2f */
+    --accent-foreground: 40 33% 97%;
+    --destructive: 0 65% 48%;
+    --destructive-foreground: 40 33% 97%;
+    --border: 38 20% 87%; /* Delicate hairline #e6e0d6 */
+    --input: 38 20% 85%;
+    --ring: 151 31% 27%;
+    --radius: 0.25rem;
   }
   .dark {
-    --background: 145 35% 5%; /* Humus Obsidian dark forest black #060d09 */
-    --foreground: 60 15% 90%; /* Warm linen white */
-    --card: 145 35% 7%; /* Pine bark charcoal #09140e */
-    --card-foreground: 60 15% 90%;
-    --popover: 145 35% 7%;
-    --popover-foreground: 60 15% 90%;
-    --primary: 60 15% 90%;
-    --primary-foreground: 145 35% 5%;
-    --secondary: 145 20% 12%;
-    --secondary-foreground: 60 15% 90%;
-    --muted: 145 20% 12%;
-    --muted-foreground: 145 10% 65%;
-    --accent: 40 60% 50%; /* Harvest gold */
-    --accent-foreground: 145 35% 5%;
-    --border: 145 20% 12%;
-    --input: 145 20% 12%;
-    --ring: 145 45% 45%;
+    --background: 150 12% 7%; /* Deep calm evening #111513 */
+    --foreground: 38 22% 91%; /* Warm paper white #ece8e0 */
+    --card: 150 10% 10%;
+    --card-foreground: 38 22% 91%;
+    --popover: 150 10% 10%;
+    --popover-foreground: 38 22% 91%;
+    --primary: 148 28% 55%;
+    --primary-foreground: 150 12% 7%;
+    --secondary: 150 8% 14%;
+    --secondary-foreground: 38 22% 91%;
+    --muted: 150 8% 14%;
+    --muted-foreground: 38 10% 65%;
+    --accent: 28 50% 60%;
+    --accent-foreground: 150 12% 7%;
+    --border: 150 8% 18%;
+    --input: 150 8% 18%;
+    --ring: 148 28% 55%;
   }
 }
 
@@ -87,56 +86,35 @@
   * {
     @apply border-border;
   }
+  html {
+    scroll-behavior: smooth;
+  }
   body {
     @apply bg-background text-foreground;
   }
-  
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Cormorant Garamond', 'Playfair Display', serif;
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    text-wrap: balance;
   }
 }
 
-/* Beautiful custom fonts mapping */
 .font-serif {
-  font-family: 'Cormorant Garamond', 'Playfair Display', serif !important;
+  font-family: 'Cormorant Garamond', Georgia, serif;
 }
 .font-sans {
-  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
 }
 .font-mono {
-  font-family: 'JetBrains Mono', 'Fira Code', monospace !important;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
 }
 
-/* Exquisite elegant vintage styling class */
-.editorial-ornament {
-  position: relative;
-  text-align: center;
-}
-.editorial-ornament::before, .editorial-ornament::after {
-  content: "";
-  display: inline-block;
-  width: 50px;
-  height: 1px;
-  background: currentColor;
-  vertical-align: middle;
-  opacity: 0.3;
-}
-.editorial-ornament::before {
-  margin-right: 15px;
-}
-.editorial-ornament::after {
-  margin-left: 15px;
-}
-
-/* Beautiful slow subtle rotating globe or assets */
-@keyframes spin-slow {
-  from {
-    transform: rotate(0deg);
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
   }
-  to {
-    transform: rotate(360deg);
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
-}
-.animate-spin-slow {
-  animation: spin-slow 35s linear infinite;
 }

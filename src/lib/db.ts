@@ -27,24 +27,24 @@ export const INITIAL_USERS: User[] = [
   {
     id: "usr-demitri",
     name: "ceoDemitri",
-    email: "demitri@paen.earth",
+    email: "demitri@huemour.press",
     password: DEFAULT_ADMIN_PASS,
     role: "admin",
     status: "approved",
-    bio: "Founder & Chief Explorer at Paen. Investigating the convergence of technology, natural biomes, planetary finance, and creative discovery.",
-    institution: "Paen Planetary Institute",
+    bio: "Founder & Editor at Huemour. Exploring clear thinking, natural systems, and timeless human wisdom.",
+    institution: "Huemour",
     createdAt: "September 24, 2026",
     avatarUrl: "https://github.com/ceoDemitri.png",
   },
   {
     id: "usr-author-demitri",
     name: "ceoDemitri",
-    email: "author@paen.earth",
+    email: "author@huemour.press",
     password: "author123",
     role: "author",
     status: "approved",
-    bio: "Founder & Chief Explorer at Paen. Investigating the convergence of technology, natural biomes, planetary finance, and creative discovery.",
-    institution: "Paen Editorial Board",
+    bio: "Founder & Editor at Huemour. Exploring clear thinking, natural systems, and timeless human wisdom.",
+    institution: "Huemour Editorial Desk",
     createdAt: "September 24, 2026",
     avatarUrl: "https://github.com/ceoDemitri.png",
   },
@@ -460,8 +460,8 @@ export interface SiteSettings {
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  volumeNumber: "VOL. 1",
-  issueEdition: "SPECIAL FIELD EDITION",
+  volumeNumber: "Volume 1",
+  issueEdition: "Wisdom & Grounded Knowledge",
   heroVideoUrl: "/assets/eagle-flying.mp4",
 };
 

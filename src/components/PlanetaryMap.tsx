@@ -95,19 +95,19 @@ export default function PlanetaryMap({ onSelectStationDispatch }: PlanetaryMapPr
         <div className="flex items-center gap-2">
           <Compass className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
           <span className="font-bold uppercase tracking-[0.2em] text-foreground text-[10px]">
-            GEOSPATIAL BIOSPHERE OBSERVATION NETWORK
+            LIVING EARTH OBSERVATORY NETWORK
           </span>
         </div>
         <div className="flex items-center gap-4 text-zinc-400 text-[9px]">
           <span className="flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-ping" />
-            5/5 SENSORS ONLINE
+            5/5 STATIONS IN EQUILIBRIUM
           </span>
           <button
             onClick={() => setRadarSweep(!radarSweep)}
             className="hover:text-foreground text-zinc-500 underline transition-colors"
           >
-            {radarSweep ? "Radar: ON" : "Radar: OFF"}
+            {radarSweep ? "Pulse: ON" : "Pulse: OFF"}
           </button>
         </div>
       </div>
@@ -199,7 +199,7 @@ export default function PlanetaryMap({ onSelectStationDispatch }: PlanetaryMapPr
             className="flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white dark:bg-emerald-600 dark:hover:bg-emerald-500 font-bold uppercase tracking-wider text-[9px] transition-colors"
           >
             <Radio className="w-3 h-3" />
-            <span>Access Field Dispatch</span>
+            <span>Read Station Dispatch</span>
           </button>
         </div>
       </div>

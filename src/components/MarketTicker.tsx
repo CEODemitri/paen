@@ -69,7 +69,7 @@ export default function MarketTicker() {
           <span className={`w-2 h-2 rounded-full ${isLiveStreaming ? "bg-emerald-500 animate-pulse" : "bg-zinc-400"}`} />
           <h3 className="font-mono text-[10px] uppercase tracking-[0.2em] font-bold text-foreground flex items-center gap-1.5">
             <Radio className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-pulse" />
-            EARTH SENSORY TELEMETRY
+            PLANETARY EQUILIBRIUM MONITOR
           </h3>
         </div>
 
@@ -83,7 +83,7 @@ export default function MarketTicker() {
             className={`p-1 text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 transition-transform ${
               isManualSyncing ? "animate-spin text-emerald-600" : ""
             }`}
-            title="Force telemetry sensor poll"
+            title="Update living Earth indicators"
           >
             <RefreshCw className="w-3 h-3" />
           </button>
@@ -116,9 +116,9 @@ export default function MarketTicker() {
         {(["all", "climatology", "biosphere", "oceans_ice", "bioeconomy"] as const).map((cat) => {
           let label = "All Feeds";
           if (cat === "climatology") label = "Atmosphere";
-          if (cat === "biosphere") label = "Canopy & Soil";
-          if (cat === "oceans_ice") label = "Oceans & Cryo";
-          if (cat === "bioeconomy") label = "Bioeconomy";
+          if (cat === "biosphere") label = "Forest & Soil";
+          if (cat === "oceans_ice") label = "Oceans & Ice";
+          if (cat === "bioeconomy") label = "Living Economies";
           
           return (
             <button
@@ -203,9 +203,9 @@ export default function MarketTicker() {
         <div className="bg-zinc-50/70 dark:bg-zinc-950/60 border-t border-zinc-200 dark:border-zinc-800 p-3.5" id="telemetry-station-brief">
           <div className="text-[8.5px] font-mono text-emerald-700 dark:text-emerald-400 uppercase tracking-[0.18em] font-bold mb-1 flex items-center justify-between">
             <span className="flex items-center gap-1">
-              <Globe className="w-3 h-3 text-emerald-600" /> SENSOR STATION TELEMETRY
+              <Globe className="w-3 h-3 text-emerald-600" /> LIVING OBSERVATION NODE
             </span>
-            <span className="text-zinc-400 font-normal">REF: {currentSelected.baseline}</span>
+            <span className="text-zinc-400 font-normal">BASELINE: {currentSelected.baseline}</span>
           </div>
           
           <h4 className="font-serif font-bold text-xs text-foreground">
@@ -213,7 +213,7 @@ export default function MarketTicker() {
           </h4>
           
           <div className="text-[9.5px] font-mono text-zinc-500 dark:text-zinc-400 mt-1 flex items-center gap-2">
-            <span className="text-emerald-600 dark:text-emerald-400 font-bold">INSTRUMENT:</span>
+            <span className="text-emerald-600 dark:text-emerald-400 font-bold">MONITOR:</span>
             <span className="truncate">{currentSelected.sensorModel}</span>
           </div>
 
@@ -223,9 +223,9 @@ export default function MarketTicker() {
 
           <div className="flex items-center justify-between text-[8px] font-mono text-zinc-400 mt-2.5 pt-2 border-t border-zinc-200/50 dark:border-zinc-850">
             <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
-              <ShieldCheck className="w-2.5 h-2.5" /> CALIBRATED EMPIRICAL STREAM
+              <ShieldCheck className="w-2.5 h-2.5" /> CONTINUOUS NATURAL EQUILIBRIUM MONITORING
             </span>
-            <span>24H SAMPLING FREQUENCY: 1 Hz</span>
+            <span>OBSERVATION CYCLE: 24H</span>
           </div>
         </div>
       )}

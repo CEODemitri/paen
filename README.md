@@ -1,6 +1,6 @@
-# Paen
+# Huemour
 
-the e is silent. exlporation app for the brave of minds. keep an open eye and heart to see what you may uncover.
+Independent journalism sharing wisdom, thoughtful inquiry, and grounded knowledge for everyday clarity and living well.
 
 do i need a todo log?
 

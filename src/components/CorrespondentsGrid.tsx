@@ -108,12 +108,12 @@ export default function CorrespondentsGrid({ onSearchAuthor }: CorrespondentsGri
       <div className="flex justify-between items-center border-b border-zinc-250 dark:border-zinc-850 pb-2.5 mb-8 text-[9.5px] font-mono tracking-[0.25em] uppercase text-zinc-500">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 bg-emerald-600 dark:bg-emerald-500 rounded-none inline-block" />
-          <span className="font-bold text-foreground">SECTION III • WHO WE ARE & OPEN ROLES</span>
+          <span className="font-bold text-foreground">SECTION III • STEWARDS & CONTRIBUTOR CIRCLE</span>
         </div>
         <div className="hidden sm:flex items-center gap-3 text-zinc-400">
-          <span>PRINCIPAL FELLOWS</span>
+          <span>FELLOWS & STEWARDS</span>
           <span>✦</span>
-          <span>CONTRIBUTOR OPENINGS</span>
+          <span>JOIN THE CIRCLE</span>
         </div>
       </div>
 

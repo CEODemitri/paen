@@ -2,8 +2,6 @@ import { useState, useEffect, MouseEvent } from "react";
 import "./App.css";
 import EditorialHeader from "./components/EditorialHeader";
 import EditorialHero from "./components/EditorialHero";
-import CuratedBentoGrid from "./components/CuratedBentoGrid";
-import CorrespondentsGrid from "./components/CorrespondentsGrid";
 import AdminPortal from "./components/AdminPortal";
 import AuthorPortal from "./components/AuthorPortal";
 import AuthModal from "./components/AuthModal";
@@ -11,9 +9,6 @@ import ArticleCard from "./components/ArticleCard";
 import ArticleDetail from "./components/ArticleDetail";
 import VideoBroadcast from "./components/VideoBroadcast";
 import ShopView from "./components/ShopView";
-import MarketTicker from "./components/MarketTicker";
-import BiosphereTelemetryWidget from "./components/BiosphereTelemetryWidget";
-import PlanetaryMap from "./components/PlanetaryMap";
 import Footer from "./components/ui/Footer";
 import { Article, Video, Comment, ReadingTheme, TextSize, Category, User } from "./types";
 import {
@@ -24,19 +19,30 @@ import {
   saveComments,
   loadBookmarks,
   saveBookmarks,
+  loadSiteSettings,
+  SiteSettings,
   getCurrentUser,
   setCurrentUser as persistCurrentUser,
   logoutUser as persistLogoutUser,
 } from "./lib/db";
-import { Search, Globe, Award, Newspaper, RotateCcw } from "lucide-react";
+import { Search, X } from "lucide-react";
+
+const CATEGORY_TABS: { label: string; value: Category | "all" }[] = [
+  { label: "All", value: "all" },
+  { label: "Science", value: "science" },
+  { label: "Technology", value: "tech" },
+  { label: "Society", value: "politics" },
+  { label: "Culture", value: "culture" },
+  { label: "Economics", value: "finance" },
+];
 
 function App() {
-  // DB State
   const [articles, setArticlesState] = useState<Article[]>([]);
   const [videos, setVideosState] = useState<Video[]>([]);
   const [comments, setCommentsState] = useState<Comment[]>([]);
   const [bookmarks, setBookmarksState] = useState<string[]>([]);
   const [currentUser, setCurrentUserState] = useState<User | null>(null);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(loadSiteSettings);
 
   // Navigation / UI State
   const [currentCategory, setCategory] = useState<Category | "all" | "saved" | "videos">("all");
@@ -47,15 +53,10 @@ function App() {
   const [isAuthorMode, setIsAuthorMode] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
-  // Reader Settings
+  // Reader Preferences (preserved across articles)
   const [readingTheme, setReadingTheme] = useState<ReadingTheme>("standard");
   const [textSize, setTextSize] = useState<TextSize>("base");
 
-  // All Articles Section Dedicated Filter & Search
-  const [allArticlesSearch, setAllArticlesSearch] = useState("");
-  const [allArticlesCategory, setAllArticlesCategory] = useState<Category | "all">("all");
-
-  // Load Initial Data & set up reactive sync listeners
   useEffect(() => {
     const refreshAllData = () => {
       setArticlesState(loadArticles());
@@ -63,13 +64,12 @@ function App() {
       setCommentsState(loadComments());
       setBookmarksState(loadBookmarks());
       setCurrentUserState(getCurrentUser());
+      setSiteSettings(loadSiteSettings());
     };
 
     refreshAllData();
 
-    const handleSync = () => {
-      refreshAllData();
-    };
+    const handleSync = () => refreshAllData();
 
     const handleCustomNavigate = (e: Event) => {
       const customEvt = e as CustomEvent<string>;
@@ -93,7 +93,6 @@ function App() {
     };
   }, []);
 
-  // Auth Handlers
   const handleLoginSuccess = (user: User) => {
     setCurrentUserState(user);
     persistCurrentUser(user);
@@ -115,12 +114,10 @@ function App() {
 
   const handleAuthorSaveArticle = (article: Article) => {
     const existingIndex = articles.findIndex((a) => a.id === article.id);
-    let updated: Article[];
-    if (existingIndex >= 0) {
-      updated = articles.map((a) => (a.id === article.id ? article : a));
-    } else {
-      updated = [article, ...articles];
-    }
+    const updated =
+      existingIndex >= 0
+        ? articles.map((a) => (a.id === article.id ? article : a))
+        : [article, ...articles];
     setArticlesState(updated);
     saveArticles(updated);
   };
@@ -132,21 +129,16 @@ function App() {
   };
 
   const handleBookmarkToggle = (id: string, e?: MouseEvent) => {
-    if (e) {
-      e.stopPropagation();
-    }
-    let updated;
-    if (bookmarks.includes(id)) {
-      updated = bookmarks.filter((bId) => bId !== id);
-    } else {
-      updated = [...bookmarks, id];
-    }
+    if (e) e.stopPropagation();
+    const updated = bookmarks.includes(id)
+      ? bookmarks.filter((bId) => bId !== id)
+      : [...bookmarks, id];
     setBookmarksState(updated);
     saveBookmarks(updated);
   };
 
   const handleAddComment = (articleId: string, text: string) => {
-    const authorName = currentUser ? currentUser.name : "Correspondent Reader";
+    const authorName = currentUser ? currentUser.name : "Reader";
     const newComment: Comment = {
       id: `com-${Date.now()}`,
       articleId,
@@ -155,8 +147,6 @@ function App() {
         month: "long",
         day: "numeric",
         year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
       }),
       text,
     };
@@ -165,53 +155,62 @@ function App() {
     saveComments(updated);
   };
 
-  // Published articles for the general broadsheet
+  const handleSelectArticle = (art: Article) => {
+    setActiveArticle(art);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleFooterNavigate = (target: "all" | "videos" | "saved" | "shop") => {
+    setActiveArticle(null);
+    setIsAdminMode(false);
+    setIsAuthorMode(false);
+    if (target === "shop") {
+      setIsShopOpen(true);
+    } else {
+      setIsShopOpen(false);
+      setCategory(target);
+    }
+  };
+
   const liveArticles = articles.filter((art) => art.status === "published" || !art.status);
 
-  // Filters calculation
   const filteredArticles = liveArticles.filter((art) => {
-    // 1. Category check
     if (currentCategory === "saved") {
       if (!bookmarks.includes(art.id)) return false;
     } else if (currentCategory !== "all" && currentCategory !== "videos") {
       if (art.category !== currentCategory) return false;
     }
 
-    // 2. Search check
     if (searchQuery.trim()) {
-      const query = searchQuery.toLowerCase();
-      const matchTitle = art.title.toLowerCase().includes(query);
-      const matchSubtitle = art.subtitle.toLowerCase().includes(query);
-      const matchContent = art.content.toLowerCase().includes(query);
-      const matchAuthor = art.author.toLowerCase().includes(query);
-      return matchTitle || matchSubtitle || matchContent || matchAuthor;
+      const q = searchQuery.toLowerCase();
+      return (
+        art.title.toLowerCase().includes(q) ||
+        art.subtitle.toLowerCase().includes(q) ||
+        art.content.toLowerCase().includes(q) ||
+        art.author.toLowerCase().includes(q)
+      );
     }
-
     return true;
   });
 
-  // Pick Lead Story and secondary splits
-  const leadArticle = filteredArticles.length > 0 ? filteredArticles[0] : null;
-  const sideArticles = filteredArticles.length > 1 ? filteredArticles.slice(1) : [];
+  const showLeadHero = currentCategory === "all" && !searchQuery.trim() && filteredArticles.length > 0;
+  const leadArticle = showLeadHero ? filteredArticles[0] : null;
+  const gridArticles = showLeadHero ? filteredArticles.slice(1) : filteredArticles;
 
-  const handleSelectArticle = (art: Article) => {
-    setActiveArticle(art);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  // CSS theme settings
   const themeStyles: Record<ReadingTheme, string> = {
-    standard: "bg-[#f4f3ec] text-[#121a15]",
-    "editorial-sepia": "bg-[#f5ebd6] text-[#4a3f35]",
-    "high-contrast": "bg-[#060d09] text-[#e3ded4]",
+    standard: "bg-[#FAF8F4] text-[#1C1917]",
+    "editorial-sepia": "bg-[#F4EAD5] text-[#3B2F22]",
+    "high-contrast": "bg-[#111513] text-[#ECE8E0]",
   };
 
   return (
     <div
-      className={`min-h-screen w-full flex flex-col font-sans transition-colors duration-300 ${themeStyles[readingTheme]}`}
       id="root-app-container"
+      className={`min-h-screen w-full flex flex-col font-sans transition-colors duration-300 ${
+        activeArticle ? themeStyles[readingTheme] : "bg-[#FAF8F4] text-[#1C1917]"
+      }`}
     >
-      {/* Dedicated Standalone Admin Portal Page */}
+      {/* Standalone Admin Portal */}
       {isAdminMode ? (
         <main className="flex-grow">
           <AdminPortal
@@ -222,7 +221,7 @@ function App() {
           />
         </main>
       ) : isShopOpen ? (
-        /* Dedicated Standalone Shop Page */
+        /* Standalone Shop Page */
         <main className="flex-grow">
           <ShopView
             onBack={() => {
@@ -233,7 +232,6 @@ function App() {
         </main>
       ) : (
         <>
-          {/* Top Masthead & Pinned Hero (Only on Journal / Frontpage) */}
           <EditorialHeader
             currentCategory={currentCategory}
             setCategory={(cat) => {
@@ -242,6 +240,7 @@ function App() {
               setIsAdminMode(false);
               setIsAuthorMode(false);
               setIsShopOpen(false);
+              window.scrollTo({ top: 0, behavior: "smooth" });
             }}
             bookmarksCount={bookmarks.length}
             onAdminToggle={() => {
@@ -256,7 +255,7 @@ function App() {
             currentUser={currentUser}
             onLogout={handleLogout}
             onOpenAuthorDesk={() => {
-              setIsAuthorMode(!isAuthorMode);
+              setIsAuthorMode((prev) => !prev);
               setIsAdminMode(false);
               setActiveArticle(null);
               setIsShopOpen(false);
@@ -273,7 +272,6 @@ function App() {
           />
 
           {isAuthorMode && currentUser && currentUser.role === "author" ? (
-            /* Author Field Desk */
             <main className="flex-grow">
               <AuthorPortal
                 currentUser={currentUser}
@@ -284,7 +282,6 @@ function App() {
               />
             </main>
           ) : activeArticle ? (
-            /* Full Article Detail View */
             <main className="flex-grow">
               <ArticleDetail
                 article={activeArticle}
@@ -292,7 +289,10 @@ function App() {
                 onAddComment={(text) => handleAddComment(activeArticle.id, text)}
                 isBookmarked={bookmarks.includes(activeArticle.id)}
                 onBookmarkToggle={() => handleBookmarkToggle(activeArticle.id)}
-                onBack={() => setActiveArticle(null)}
+                onBack={() => {
+                  setActiveArticle(null);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
                 readingTheme={readingTheme}
                 textSize={textSize}
                 onSetReadingTheme={setReadingTheme}
@@ -300,269 +300,162 @@ function App() {
               />
             </main>
           ) : currentCategory === "videos" ? (
-            /* Native Video Broadcast Hub */
-            <main className="flex-grow py-8 bg-zinc-950 text-white">
+            <main className="flex-grow py-12">
               <VideoBroadcast videos={videos} />
             </main>
           ) : (
-            /* Main Newspaper Frontpage layout */
             <main className="flex-grow w-full">
-          {/* Top Lead Section in deep emerald canvas matching hero bottom */}
-          <div className="w-full bg-[#0a1812] text-[#ede8de] border-b border-emerald-900/60 shadow-inner">
-            <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-10">
-              {/* Editorial Search & Filter Console */}
-              <div className="border border-emerald-800/40 bg-[#0f241c]/90 backdrop-blur-md p-4 mb-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 shadow-lg shadow-black/20">
-                <div className="flex items-center gap-3 flex-1">
-                  <Search className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <input
-                    type="text"
-                    placeholder="SEARCH ARTICLES: keywords, topics, author, categories..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-transparent text-[#f5ebd6] text-xs font-mono uppercase tracking-wider focus:outline-none placeholder-emerald-200/40"
-                    id="frontpage-search-input"
-                  />
-                </div>
-
-                <div className="flex items-center gap-3 shrink-0 text-[10px] font-mono text-emerald-200/60 justify-between sm:justify-end border-t sm:border-t-0 border-emerald-800/40 pt-2 sm:pt-0">
-                  <span className="uppercase tracking-widest font-semibold">
-                    INDEX: <strong className="text-[#f5ebd6]">{filteredArticles.length} ARTICLES</strong>
-                  </span>
-                  {(currentCategory !== "all" || searchQuery) && (
-                    <button
-                      onClick={() => {
-                        setCategory("all");
-                        setSearchQuery("");
-                      }}
-                      className="flex items-center gap-1 text-amber-400 hover:text-amber-300 hover:underline uppercase tracking-wider font-bold"
-                    >
-                      <RotateCcw className="w-3 h-3" /> Reset
-                    </button>
+              {/* Serene Welcome Masthead (only on home) */}
+              {currentCategory === "all" && !searchQuery.trim() && (
+                <section className="relative w-full border-b border-[#E6E0D6] overflow-hidden">
+                  {/* Soft atmospheric looping background video controlled from Admin Desk */}
+                  {siteSettings.heroVideoUrl && (
+                    <div className="absolute inset-0 pointer-events-none">
+                      <video
+                        key={siteSettings.heroVideoUrl}
+                        src={siteSettings.heroVideoUrl}
+                        autoPlay
+                        muted
+                        loop
+                        playsInline
+                        className="w-full h-full object-cover opacity-[0.14]"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-b from-[#FAF8F4]/70 via-[#FAF8F4]/85 to-[#FAF8F4]" />
+                    </div>
                   )}
-                </div>
-              </div>
 
-              {filteredArticles.length === 0 ? (
-                /* Empty State */
-                <div className="text-center py-20 border border-dashed border-emerald-800/40 bg-[#0f241c]/40 my-6">
-                  <Globe className="w-12 h-12 text-emerald-400/50 mx-auto mb-4 animate-spin-slow" />
-                  <h3 className="font-serif font-semibold text-2xl text-[#f5ebd6]">No Articles Found</h3>
-                  <p className="text-xs text-emerald-200/60 mt-2 max-w-md mx-auto font-sans font-light">
-                    No articles matching your current search criteria were found. Please check your spelling or clear filters.
-                  </p>
-                  <button
-                    onClick={() => {
-                      setCategory("all");
-                      setSearchQuery("");
-                    }}
-                    className="mt-6 px-4 py-2 bg-emerald-600 text-white text-xs font-mono uppercase tracking-widest hover:bg-emerald-500 transition-colors shadow-md"
-                  >
-                    Reset Filters
-                  </button>
-                </div>
-              ) : (
-                /* Section I: Lead Investigation & Dispatch Ledger */
-                leadArticle && (
+                  <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 text-center">
+                    <p className="text-[12.5px] font-medium tracking-wide text-[#2F5A45] mb-3">
+                      {siteSettings.volumeNumber || "Volume 1"}
+                      <span className="mx-2 text-[#B8B0A2]" aria-hidden="true">·</span>
+                      {siteSettings.issueEdition || "Wisdom & Grounded Knowledge"}
+                    </p>
+                    <h1 className="font-serif text-4xl sm:text-5xl lg:text-[3.5rem] font-semibold text-[#1C1917] leading-[1.1] tracking-tight">
+                      A calmer place for wisdom and clear thinking.
+                    </h1>
+                    <p className="mt-4 text-base sm:text-lg text-[#5B564F] leading-relaxed max-w-xl mx-auto font-normal">
+                      Thoughtful essays on science, technology, society, and everyday life — written to inform, ground, and inspire.
+                    </p>
+                  </div>
+                </section>
+              )}
+
+              <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-14">
+                {/* Featured Lead Story */}
+                {leadArticle && (
                   <EditorialHero
                     leadArticle={leadArticle}
-                    sideArticles={sideArticles}
-                    bookmarks={bookmarks}
-                    onBookmarkToggle={handleBookmarkToggle}
-                    onSelectArticle={handleSelectArticle}
-                  />
-                )
-              )}
-            </div>
-          </div>
-
-          {/* Rest of the page in its original background & aesthetic */}
-          {filteredArticles.length > 0 && (
-            <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14">
-              <div className="flex flex-col">
-                {/* Section II: Curated Bento Grid (Deep Inquiries & Longreads) */}
-                {sideArticles.length > 0 && (
-                  <CuratedBentoGrid
-                    articles={sideArticles}
                     bookmarks={bookmarks}
                     onBookmarkToggle={handleBookmarkToggle}
                     onSelectArticle={handleSelectArticle}
                   />
                 )}
 
-                {/* Section III: Principal Fellows & Field Researchers Directory */}
-                <CorrespondentsGrid
-                  onSearchAuthor={(name) => {
-                    setSearchQuery(name);
-                    window.scrollTo({ top: 120, behavior: "smooth" });
-                  }}
-                />
-
-                {/* Section IV: Biosphere Telemetry & Live Sensor Matrix */}
-                <section className="w-full border-b-2 border-double border-zinc-300 dark:border-zinc-800 pb-14 mb-14" id="planetary-telemetry-section">
-                  <div className="flex justify-between items-center border-b border-zinc-250 dark:border-zinc-850 pb-2.5 mb-8 text-[9.5px] font-mono tracking-[0.25em] uppercase text-zinc-500">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 bg-teal-600 dark:bg-teal-400 rounded-none inline-block animate-pulse" />
-                      <span className="font-bold text-foreground">SECTION IV • PLANETARY SENSORS & TELEMETRY</span>
+                {/* Unified Filter & Search Strip */}
+                <section id="wire-releases-section" className={leadArticle ? "pt-10 border-t border-[#E6E0D6]" : ""}>
+                  {currentCategory === "saved" && (
+                    <div className="mb-8">
+                      <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1C1917]">
+                        Saved Essays
+                      </h1>
+                      <p className="text-sm text-[#635E56] mt-1">
+                        Stories you’ve bookmarked to revisit at your own pace.
+                      </p>
                     </div>
-                    <div className="hidden sm:flex items-center gap-3 text-zinc-400">
-                      <span>LIVE TELEMETRY</span>
-                      <span>✦</span>
-                      <span>ENVIRONMENT FEED</span>
-                    </div>
-                  </div>
+                  )}
 
-                  {/* Geospatial Observation Grid */}
-                  <PlanetaryMap
-                    onSelectStationDispatch={(title) => {
-                      const match = articles.find((a) => a.title.toLowerCase().includes(title.toLowerCase()) || title.toLowerCase().includes(a.title.toLowerCase()));
-                      if (match) {
-                        handleSelectArticle(match);
-                      } else {
-                        setSearchQuery(title.split(" ")[0]);
-                        window.scrollTo({ top: 120, behavior: "smooth" });
-                      }
-                    }}
-                  />
-
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-8">
-                    {/* Left Column: Planetary Telemetry Terminal (8 cols) */}
-                    <div className="lg:col-span-8 flex flex-col gap-6">
-                      <MarketTicker />
-                    </div>
-
-                    {/* Right Column: Sensor Matrix Overview & Quality Pledge (4 cols) */}
-                    <div className="lg:col-span-4 flex flex-col gap-6">
-                      <BiosphereTelemetryWidget />
-
-                      {/* Editorial Integrity Capsule */}
-                      <div className="border border-zinc-250 dark:border-zinc-800 p-5 bg-[#faf7f2] dark:bg-zinc-950/40 relative">
-                        <div className="absolute top-0 left-0 right-0 h-0.5 bg-emerald-600" />
-                        <div className="flex items-center gap-2 text-[9.5px] font-mono uppercase tracking-widest text-emerald-700 dark:text-emerald-400 font-bold mb-2">
-                          <Award className="w-4 h-4" /> Editorial Standards
-                        </div>
-                        <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed font-sans font-light text-justify">
-                          All articles, scientific data, and telemetry are independently fact-checked and verified by the head editor.
-                        </p>
+                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
+                    {/* Category Tabs */}
+                    {currentCategory !== "saved" ? (
+                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                        {CATEGORY_TABS.map((tab) => {
+                          const isActive = currentCategory === tab.value;
+                          return (
+                            <button
+                              key={tab.value}
+                              onClick={() => setCategory(tab.value)}
+                              className={`text-[14px] pb-1 border-b-[1.5px] transition-colors whitespace-nowrap ${
+                                isActive
+                                  ? "border-[#2F5A45] text-[#1C1917] font-medium"
+                                  : "border-transparent text-[#635E56] hover:text-[#1C1917]"
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          );
+                        })}
                       </div>
-                    </div>
-                  </div>
-                </section>
+                    ) : (
+                      <div />
+                    )}
 
-                {/* Section V: All Published Articles with Dedicated Filter & Search */}
-                <section className="w-full pb-6" id="wire-releases-section">
-                  <div className="flex justify-between items-center border-b border-zinc-250 dark:border-zinc-850 pb-2.5 mb-6 text-[9.5px] font-mono tracking-[0.25em] uppercase text-zinc-500">
-                    <div className="flex items-center gap-2">
-                      <Newspaper className="w-3.5 h-3.5 text-emerald-600" />
-                      <span className="font-bold text-foreground">SECTION V • ALL PUBLISHED ARTICLES</span>
-                    </div>
-                    <span className="text-[9px] font-mono text-zinc-400">CHRONOLOGICAL ARCHIVE</span>
-                  </div>
-
-                  {/* Dedicated Search & Category Filter Bar for All Articles */}
-                  <div className="mb-8 p-4 bg-zinc-100/80 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
-                    {/* Category Filter Pills */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {(["all", "science", "tech", "politics", "culture", "finance"] as (Category | "all")[]).map((cat) => (
+                    {/* Clean Single Search Input */}
+                    <div className="relative w-full md:w-64 shrink-0">
+                      <Search className="w-4 h-4 text-[#8A8378] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        id="frontpage-search-input"
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search essays..."
+                        className="w-full pl-9 pr-8 py-2 rounded-md bg-white border border-[#DFD8CC] text-sm text-[#1C1917] placeholder-[#8E877D] focus:outline-none focus:border-[#2F5A45] transition-colors"
+                      />
+                      {searchQuery && (
                         <button
-                          key={cat}
-                          onClick={() => setAllArticlesCategory(cat)}
-                          className={`px-3 py-1 text-[9px] font-mono uppercase tracking-wider font-bold transition-all ${
-                            allArticlesCategory === cat
-                              ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm"
-                              : "bg-white dark:bg-zinc-800/80 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 border border-zinc-250 dark:border-zinc-700/60"
-                          }`}
+                          onClick={() => setSearchQuery("")}
+                          aria-label="Clear search"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A8378] hover:text-[#1C1917]"
                         >
-                          {cat === "all" ? "All Categories" : cat}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Search Field & Clear Button */}
-                    <div className="flex items-center gap-2">
-                      <div className="relative flex items-center flex-1 sm:w-64">
-                        <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 pointer-events-none" />
-                        <input
-                          type="text"
-                          placeholder="Filter these articles..."
-                          value={allArticlesSearch}
-                          onChange={(e) => setAllArticlesSearch(e.target.value)}
-                          className="w-full pl-8 pr-3 py-1.5 bg-white dark:bg-zinc-950 text-xs font-sans text-foreground border border-zinc-300 dark:border-zinc-700 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-400 placeholder-zinc-400"
-                        />
-                      </div>
-                      {(allArticlesCategory !== "all" || allArticlesSearch) && (
-                        <button
-                          onClick={() => {
-                            setAllArticlesCategory("all");
-                            setAllArticlesSearch("");
-                          }}
-                          className="px-2.5 py-1.5 text-[9px] font-mono uppercase tracking-wider text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1 font-bold shrink-0"
-                          title="Reset section filter"
-                        >
-                          <RotateCcw className="w-3 h-3" /> Clear
+                          <X className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
                   </div>
 
-                  {/* Articles Grid or Filter Empty State */}
-                  {(() => {
-                    const sectionArticles = liveArticles.filter((art) => {
-                      const matchesCat = allArticlesCategory === "all" || art.category === allArticlesCategory;
-                      const matchesSearch =
-                        !allArticlesSearch ||
-                        art.title.toLowerCase().includes(allArticlesSearch.toLowerCase()) ||
-                        art.subtitle.toLowerCase().includes(allArticlesSearch.toLowerCase()) ||
-                        art.content.toLowerCase().includes(allArticlesSearch.toLowerCase()) ||
-                        art.author.toLowerCase().includes(allArticlesSearch.toLowerCase());
-                      return matchesCat && matchesSearch;
-                    });
-
-                    if (sectionArticles.length === 0) {
-                      return (
-                        <div className="text-center py-14 border border-dashed border-zinc-300 dark:border-zinc-800 bg-white/50 dark:bg-zinc-950/30 my-4">
-                          <p className="font-serif text-lg text-foreground font-semibold">No articles match your filter</p>
-                          <p className="text-xs text-zinc-500 mt-1">Try selecting another category or clearing your search term.</p>
-                          <button
-                            onClick={() => {
-                              setAllArticlesCategory("all");
-                              setAllArticlesSearch("");
-                            }}
-                            className="mt-4 px-3.5 py-1.5 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-mono uppercase tracking-wider hover:opacity-90"
-                          >
-                            Show All Articles
-                          </button>
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                        {sectionArticles.map((art) => (
-                          <ArticleCard
-                            key={art.id}
-                            article={art}
-                            density="grid"
-                            isBookmarked={bookmarks.includes(art.id)}
-                            onBookmarkToggle={handleBookmarkToggle}
-                            onSelect={() => handleSelectArticle(art)}
-                          />
-                        ))}
-                      </div>
-                    );
-                  })()}
+                  {/* Stories Grid */}
+                  {gridArticles.length === 0 ? (
+                    <div className="text-center py-16 border border-dashed border-[#DFD8CC] rounded-lg bg-white/50">
+                      <h3 className="font-serif text-2xl font-semibold text-[#1C1917]">
+                        {currentCategory === "saved" ? "No saved essays yet" : "No essays found"}
+                      </h3>
+                      <p className="text-sm text-[#635E56] mt-2 max-w-md mx-auto">
+                        {currentCategory === "saved"
+                          ? "Tap the bookmark icon on any story to save it here for calm reading later."
+                          : "Try another topic or clear your search to explore all essays."}
+                      </p>
+                      <button
+                        onClick={() => {
+                          setCategory("all");
+                          setSearchQuery("");
+                        }}
+                        className="mt-5 px-4 py-2 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] text-sm font-medium transition-colors"
+                      >
+                        Browse all essays
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-12">
+                      {gridArticles.map((art) => (
+                        <ArticleCard
+                          key={art.id}
+                          article={art}
+                          density="grid"
+                          isBookmarked={bookmarks.includes(art.id)}
+                          onBookmarkToggle={handleBookmarkToggle}
+                          onSelect={() => handleSelectArticle(art)}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </section>
               </div>
-            </div>
+            </main>
           )}
-        </main>
-      )}
-      </>
+        </>
       )}
 
-      {/* Footer Area */}
-      <Footer />
+      {!isAdminMode && <Footer onNavigate={handleFooterNavigate} />}
 
-      {/* Global Auth Modal for Reader, Author & Admin */}
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}

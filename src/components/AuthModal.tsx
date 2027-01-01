@@ -64,16 +64,19 @@ export default function AuthModal({
     // Check for admin login with email or 'admin'
     const trimmedEmail = email.trim().toLowerCase();
     if (
-      (trimmedEmail === "admin@paen.earth" || trimmedEmail === "admin") &&
+      (trimmedEmail === "admin@huemour.press" ||
+        trimmedEmail === "admin@stillwater.press" ||
+        trimmedEmail === "admin@paen.earth" ||
+        trimmedEmail === "admin") &&
       password === adminPass
     ) {
       const adminUser = users.find((u) => u.role === "admin") || {
         id: "usr-admin-1",
-        name: "Editor-in-Chief (Admin)",
-        email: "admin@paen.earth",
+        name: "Editor (Admin)",
+        email: "admin@huemour.press",
         role: "admin" as UserRole,
         status: "approved" as const,
-        bio: "Chief Editorial Director of Paen Natura Press Board.",
+        bio: "Editor of Huemour.",
         createdAt: "July 1, 2026",
       };
       saveCurrentUser(adminUser);
@@ -263,7 +266,7 @@ export default function AuthModal({
                 onClick={handleSignOut}
                 className="col-span-full py-2 px-4 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-mono uppercase text-xs tracking-wider"
               >
-                Relinquish Session (Sign Out)
+                Sign Out
               </button>
             </div>
           </div>
@@ -275,22 +278,21 @@ export default function AuthModal({
             </div>
             <div>
               <span className="text-[10px] font-mono uppercase tracking-[0.25em] text-amber-600 dark:text-amber-400 font-bold block mb-1">
-                EDITORIAL VERIFICATION PROTOCOL
+                CONTRIBUTOR APPLICATION RECEIVED
               </span>
-              <h3 className="font-serif text-2xl font-semibold text-foreground">Author Application Submitted</h3>
+              <h3 className="font-serif text-2xl font-semibold text-foreground">Welcome to Huemour</h3>
             </div>
-            <div className="p-4 bg-amber-500/10 border border-amber-500/40 text-amber-900 dark:text-amber-200 text-xs font-mono text-left leading-relaxed">
-              <p className="font-semibold mb-2">⏳ Slight Delay Notice for Authors:</p>
-              <p className="text-[11px] text-zinc-600 dark:text-zinc-300">
-                To maintain botanical and scientific integrity, all author accounts require administrative assignment.
-                Your profile is now registered with <strong>Reader privileges</strong> while your author request is evaluated in the Admin Panel.
+            <div className="p-4 bg-amber-500/10 border border-amber-500/40 text-amber-900 dark:text-amber-200 text-xs text-left leading-relaxed rounded">
+              <p className="font-semibold mb-1.5">A note on contributor review</p>
+              <p className="text-xs text-zinc-600 dark:text-zinc-300">
+                To keep every essay thoughtful and trustworthy, contributor accounts are reviewed by an editor. You already have full <strong>Reader access</strong> while your request is pending.
               </p>
             </div>
             <button
               onClick={onClose}
-              className="w-full bg-emerald-700 hover:bg-emerald-800 text-white py-3 font-mono uppercase text-xs tracking-widest font-bold"
+              className="w-full bg-[#2F5A45] hover:bg-[#254937] text-white py-2.5 rounded-md text-sm font-medium"
             >
-              Continue to Journal as Reader
+              Start reading
             </button>
           </div>
         ) : (
@@ -298,16 +300,16 @@ export default function AuthModal({
           <div>
             {/* Header branding */}
             <div className="text-center mb-6">
-              <span className="text-[9px] font-mono uppercase tracking-[0.25em] text-emerald-700 dark:text-emerald-400 font-bold block mb-1">
-                PAEN ACCOUNT
+              <span className="text-xs font-medium text-[#2F5A45] block mb-1">
+                Huemour
               </span>
               <h3 className="font-serif text-2xl font-semibold tracking-tight text-foreground">
-                {tab === "signin" ? "Sign In" : "Create Account"}
+                {tab === "signin" ? "Welcome back" : "Join our readers"}
               </h3>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 font-light">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
                 {tab === "signin"
-                  ? "Sign in to access your account, saved articles, and editorial tools."
-                  : "Register as a reader or apply for author credentials."}
+                  ? "Sign in to revisit your saved essays and reflections."
+                  : "Create a free account to bookmark essays and join the conversation."}
               </p>
             </div>
 

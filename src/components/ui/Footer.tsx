@@ -1,123 +1,116 @@
 import React, { useState } from "react";
-import { ShieldCheck } from "lucide-react";
 
-export default function Footer() {
+interface FooterProps {
+  onNavigate?: (target: "all" | "videos" | "saved" | "shop") => void;
+}
+
+export default function Footer({ onNavigate }: FooterProps) {
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
+    if (!email.trim()) return;
     setSubscribed(true);
     setEmail("");
     setTimeout(() => setSubscribed(false), 5000);
   };
 
+  const handleLink = (target: "all" | "videos" | "saved" | "shop") => {
+    if (onNavigate) {
+      onNavigate(target);
+    } else if (target === "shop") {
+      window.dispatchEvent(new CustomEvent("paen_navigate", { detail: "shop" }));
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
   return (
-    <footer className="bg-[#0a100c] text-zinc-400 border-t border-[#1a2d21]/30 py-16 md:py-24 transition-colors duration-500" id="editorial-footer">
-      <div className="max-w-7xl mx-auto px-5 grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-14">
-        {/* Brand Block */}
-        <div className="md:col-span-4 flex flex-col gap-4">
-          <div className="flex items-center gap-2 text-white">
-            <span className="text-xl font-semibold font-serif tracking-tight text-white flex items-center gap-2">
-              PAEN NATURA
-              <span className="w-1.5 h-1.5 bg-emerald-500 block" />
-            </span>
-          </div>
-          <p className="text-xs text-zinc-500 leading-relaxed text-justify font-sans font-light">
-            Paen Natura is an independent global press body dedicated to the objective monitoring of ecological conservation, biological systems synthesis, planetary climatology, and indigenous environmental culture. Supported by a world-wide network of naturalists and botanical sensor telemetry.
+    <footer
+      id="editorial-footer"
+      className="bg-[#F2EDE3] text-[#524E47] border-t border-[#E6E0D6] py-16 mt-12"
+    >
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-12 gap-10 md:gap-12">
+        {/* Brand */}
+        <div className="md:col-span-4 space-y-3">
+          <button
+            onClick={() => handleLink("all")}
+            className="font-serif text-2xl font-semibold text-[#1C1917] tracking-tight"
+          >
+            Huemour
+          </button>
+          <p className="text-sm text-[#635E56] leading-relaxed max-w-xs">
+            Independent journalism sharing wisdom, clear thinking, and grounded knowledge for a calmer, wiser life.
           </p>
-          <div className="text-[9px] font-mono uppercase tracking-widest text-zinc-600 flex items-center gap-1.5 mt-4">
-            <ShieldCheck className="w-4 h-4 text-emerald-500" /> DECRYPTION KEY COGNITIVE ACTIVE
-          </div>
         </div>
 
-        {/* Newsletter subscription */}
-        <div className="md:col-span-5 flex flex-col gap-4">
-          <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-emerald-500 font-bold">THE DAILY BULLETIN</span>
-          <h4 className="font-serif font-medium text-xl text-white">Subscribe to the Peer-Reviewed Ledger</h4>
-          <p className="text-xs text-zinc-500 leading-relaxed font-sans font-light">
-            Receive major ecological updates, planetary science briefs, and botanical disclosures directly to your terminal. Delivered weekly.
+        {/* Quiet Newsletter */}
+        <div className="md:col-span-5 space-y-3">
+          <h4 className="font-serif text-xl font-semibold text-[#1C1917]">
+            A quiet weekly letter
+          </h4>
+          <p className="text-sm text-[#635E56] leading-relaxed">
+            One thoughtful essay and a few timeless ideas delivered gently each week. No noise, no clutter.
           </p>
-
-          <form onSubmit={handleSubscribe} className="flex gap-2 max-w-md mt-2 border-b border-emerald-950 pb-2">
+          <form onSubmit={handleSubscribe} className="flex items-center gap-2 pt-1 max-w-sm">
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="OPERATOR@DOMAIN.COM"
-              className="bg-transparent border-none text-xs text-white placeholder-zinc-700 focus:outline-none flex-1 font-mono uppercase tracking-widest"
+              placeholder="Your email address"
+              className="flex-1 px-3.5 py-2 rounded-md bg-white border border-[#DCD4C6] text-sm text-[#1C1917] placeholder-[#8E877D] focus:outline-none focus:border-[#2F5A45]"
             />
             <button
               type="submit"
-              className="bg-emerald-600 text-white px-5 py-2 text-[10px] uppercase tracking-widest font-mono font-bold hover:bg-emerald-700 transition-colors shrink-0"
+              className="px-4 py-2 rounded-md bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] text-sm font-medium transition-colors shrink-0"
             >
-              {subscribed ? "ACTIVE" : "SUBSCRIBE"}
+              {subscribed ? "Subscribed" : "Subscribe"}
             </button>
           </form>
           {subscribed && (
-            <span className="text-[9px] font-mono text-emerald-500 animate-pulse mt-2 block">
-              ✓ Address registered. Your digital credentials have been deployed.
-            </span>
+            <p className="text-xs text-[#2F5A45]">
+              Thank you — you’re on the list for our next letter.
+            </p>
           )}
         </div>
 
-        {/* Links Grid */}
-        <div className="md:col-span-3 grid grid-cols-2 gap-6 text-xs font-sans">
-          <div className="flex flex-col gap-2.5">
-            <span className="font-mono text-[9px] text-zinc-600 uppercase tracking-widest font-bold">CHANNELS</span>
-            <a href="#" className="hover:text-emerald-500 transition-colors text-zinc-500 text-xs font-light">Eco-Tech Ledger</a>
-            <a href="#" className="hover:text-emerald-500 transition-colors text-zinc-500 text-xs font-light">Planetary Science</a>
-            <a href="#" className="hover:text-emerald-500 transition-colors text-zinc-500 text-xs font-light">Earth Polity</a>
-            <a href="#" className="hover:text-emerald-500 transition-colors text-zinc-500 text-xs font-light">Ecological Culture</a>
-            <a href="#" className="hover:text-emerald-500 transition-colors text-zinc-500 text-xs font-light">Green Finance</a>
-            <a
-              href="#shop-section"
-              onClick={(e) => {
-                e.preventDefault();
-                window.dispatchEvent(new CustomEvent("paen_navigate", { detail: "shop" }));
-              }}
-              className="text-amber-400 hover:text-amber-300 font-mono font-bold text-xs uppercase tracking-wider transition-colors pt-1 flex items-center gap-1"
-            >
-              ✦ SHOP (BOOKS & EVENTS)
-            </a>
-          </div>
-          <div className="flex flex-col gap-2.5">
-            <span className="font-mono text-[9px] text-zinc-600 uppercase tracking-widest font-bold">RESOURCES</span>
-            <a href="#" className="hover:text-emerald-500 transition-colors text-zinc-500 text-xs font-light">Press Credentials</a>
-            <a href="#" className="hover:text-emerald-500 transition-colors text-zinc-500 text-xs font-light">Acoustic Feeds</a>
-            <a href="#" className="hover:text-emerald-500 transition-colors text-zinc-500 text-xs font-light">Satellite Maps</a>
-            <a href="#" className="hover:text-emerald-500 transition-colors text-zinc-500 text-xs font-light">Source Crypt</a>
-            <a href="#" className="hover:text-emerald-500 transition-colors text-zinc-500 text-xs font-light">Privacy Charter</a>
-            <a
-              href="#shop-section"
-              onClick={(e) => {
-                e.preventDefault();
-                window.dispatchEvent(new CustomEvent("paen_navigate", { detail: "shop" }));
-              }}
-              className="hover:text-amber-400 transition-colors text-zinc-400 text-xs font-medium"
-            >
-              Box Office & Passes
-            </a>
-          </div>
+        {/* Simple Links */}
+        <div className="md:col-span-3 flex flex-col gap-2.5 text-sm">
+          <span className="font-medium text-[#1C1917] mb-1">Explore</span>
+          <button
+            onClick={() => handleLink("all")}
+            className="text-left text-[#635E56] hover:text-[#2F5A45] transition-colors w-fit"
+          >
+            Journal
+          </button>
+          <button
+            onClick={() => handleLink("videos")}
+            className="text-left text-[#635E56] hover:text-[#2F5A45] transition-colors w-fit"
+          >
+            Short Films
+          </button>
+          <button
+            onClick={() => handleLink("saved")}
+            className="text-left text-[#635E56] hover:text-[#2F5A45] transition-colors w-fit"
+          >
+            Saved Essays
+          </button>
+          <button
+            onClick={() => handleLink("shop")}
+            className="text-left text-[#635E56] hover:text-[#2F5A45] transition-colors w-fit"
+          >
+            Books & Gatherings
+          </button>
         </div>
       </div>
 
-      {/* Sub-footer metadata */}
-      <div className="max-w-7xl mx-auto px-5 border-t border-zinc-900 mt-16 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-[9px] font-mono uppercase tracking-[0.2em] text-zinc-600">
-        <div className="text-center md:text-left font-light">
-          Copyright © {new Date().getFullYear()} Paen Natura. All rights reserved under the Global Press Accord.
-        </div>
-        <div className="flex flex-wrap gap-4 justify-center">
-          <a href="#" className="hover:text-amber-500 transition-colors">Fact-Check Charter</a>
-          <span>•</span>
-          <a href="#" className="hover:text-amber-500 transition-colors">Objectivity Metrics</a>
-          <span>•</span>
-          <a href="#" className="hover:text-amber-500 transition-colors">Operator Panel</a>
-        </div>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mt-12 pt-6 border-t border-[#E0D9CC] flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-[#787166]">
+        <span>© {new Date().getFullYear()} Huemour. All rights reserved.</span>
+        <span>Written with care for curious minds.</span>
       </div>
     </footer>
   );
 }
+
 export { Footer };

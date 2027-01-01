@@ -29,12 +29,12 @@ export default function CuratedBentoGrid({
       <div className="flex justify-between items-center border-b border-zinc-250 dark:border-zinc-850 pb-2.5 mb-8 text-[9.5px] font-mono tracking-[0.25em] uppercase text-zinc-500">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 bg-amber-600 dark:bg-amber-500 rounded-none inline-block" />
-          <span className="font-bold text-foreground">SECTION II • CURATED ESSAYS & IN-DEPTH READS</span>
+          <span className="font-bold text-foreground">SECTION II • EXPLORATIONS IN NATURAL EQUILIBRIUM</span>
         </div>
         <div className="hidden sm:flex items-center gap-3 text-zinc-400">
-          <span>ESSENTIAL READS</span>
+          <span>DEEP INQUIRIES</span>
           <span>✦</span>
-          <span>ORIGINAL ESSAYS</span>
+          <span>LIVING INSIGHTS</span>
         </div>
       </div>
 

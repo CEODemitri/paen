@@ -464,6 +464,9 @@ function App() {
       {isAdminMode ? (
         <main className="flex-grow">
           <AdminPortal
+            articles={articles}
+            onUpdateArticle={handleAuthorSaveArticle}
+            onDeleteArticle={handleAuthorDeleteArticle}
             onExit={() => {
               setIsAdminMode(false);
               window.scrollTo({ top: 0, behavior: "smooth" });

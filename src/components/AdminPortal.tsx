@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from "react";
-import { User, UserRole } from "../types";
+import React, { useState, useEffect, useMemo } from "react";
+import { Article, Category, User, UserRole } from "../types";
 import {
   loadUsers,
   saveUsers,
+  loadArticles,
   loadSiteSettings,
   saveSiteSettings,
   SiteSettings,
@@ -24,21 +25,52 @@ import {
   Play,
   UserCheck,
   ArrowLeft,
+  FileCheck2,
+  Eye,
+  EyeOff,
+  Check,
+  CornerUpLeft,
 } from "lucide-react";
+
+const CATEGORY_LABELS: Record<Category, string> = {
+  science: "Science",
+  tech: "Technology",
+  politics: "Society",
+  culture: "Culture",
+  finance: "Economics",
+};
 
 interface AdminPortalProps {
   onExit?: () => void;
-  articles?: unknown;
+  articles?: Article[];
+  onUpdateArticle?: (article: Article) => void;
+  onDeleteArticle?: (id: string) => void;
   setArticles?: unknown;
   videos?: unknown;
   setVideos?: unknown;
 }
 
-export default function AdminPortal({ onExit }: AdminPortalProps) {
-  const [activeTab, setActiveTab] = useState<"users" | "hero_video" | "vol_edition" | "security">("users");
+type AdminTab = "articles" | "users" | "hero_video" | "vol_edition" | "security";
+type ArticleFilter = "pending_review" | "draft" | "published" | "all";
+
+export default function AdminPortal({
+  onExit,
+  articles: propArticles,
+  onUpdateArticle,
+  onDeleteArticle,
+}: AdminPortalProps) {
+  const [activeTab, setActiveTab] = useState<AdminTab>("articles");
   const [users, setUsers] = useState<User[]>(loadUsers);
+  const [localArticles, setLocalArticles] = useState<Article[]>(() => propArticles ?? loadArticles());
   const [searchUser, setSearchUser] = useState("");
   const [siteSettings, setSiteSettingsState] = useState<SiteSettings>(loadSiteSettings);
+
+  // Article approvals state
+  const [articleFilter, setArticleFilter] = useState<ArticleFilter>("pending_review");
+  const [searchArticle, setSearchArticle] = useState("");
+  const [expandedArticleId, setExpandedArticleId] = useState<string | null>(null);
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [confirmDeleteArticleId, setConfirmDeleteArticleId] = useState<string | null>(null);
 
   // Form states for settings
   const [volumeNumber, setVolumeNumber] = useState(siteSettings.volumeNumber);
@@ -51,8 +83,17 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
   const [successToast, setSuccessToast] = useState("");
 
   useEffect(() => {
+    if (propArticles) {
+      setLocalArticles(propArticles);
+    }
+  }, [propArticles]);
+
+  useEffect(() => {
     const handleSync = () => {
       setUsers(loadUsers());
+      if (!propArticles) {
+        setLocalArticles(loadArticles());
+      }
       const updated = loadSiteSettings();
       setSiteSettingsState(updated);
       setVolumeNumber(updated.volumeNumber);
@@ -66,11 +107,85 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
       window.removeEventListener("paen_data_sync", handleSync);
       window.removeEventListener("storage", handleSync);
     };
-  }, []);
+  }, [propArticles]);
 
   const showToast = (msg: string) => {
     setSuccessToast(msg);
     setTimeout(() => setSuccessToast(""), 3500);
+  };
+
+  // Article approval helpers
+  const allArticles = propArticles ?? localArticles;
+
+  const articleCounts = useMemo(() => {
+    let pending = 0;
+    let draft = 0;
+    let published = 0;
+    for (const art of allArticles) {
+      if (art.status === "pending_review") pending += 1;
+      else if (art.status === "draft") draft += 1;
+      else published += 1;
+    }
+    return { pending, draft, published, all: allArticles.length };
+  }, [allArticles]);
+
+  const filteredArticles = useMemo(() => {
+    const query = searchArticle.trim().toLowerCase();
+    return allArticles.filter((art) => {
+      const normalizedStatus = art.status || "published";
+      if (articleFilter !== "all" && normalizedStatus !== articleFilter) return false;
+      if (!query) return true;
+      return (
+        art.title.toLowerCase().includes(query) ||
+        art.subtitle.toLowerCase().includes(query) ||
+        art.author.toLowerCase().includes(query) ||
+        (CATEGORY_LABELS[art.category] || art.category).toLowerCase().includes(query)
+      );
+    });
+  }, [allArticles, articleFilter, searchArticle]);
+
+  const getNoteValue = (art: Article) =>
+    noteDrafts[art.id] !== undefined ? noteDrafts[art.id] : art.editorialNotes || "";
+
+  const handleArticleDecision = (
+    art: Article,
+    nextStatus: "published" | "draft",
+    toastMessage: string
+  ) => {
+    const note = getNoteValue(art).trim();
+    const updated: Article = {
+      ...art,
+      status: nextStatus,
+      factChecked: nextStatus === "published",
+      editorialNotes: note || undefined,
+    };
+    if (onUpdateArticle) {
+      onUpdateArticle(updated);
+    } else {
+      setLocalArticles((prev) => prev.map((a) => (a.id === art.id ? updated : a)));
+    }
+    setNoteDrafts((prev) => {
+      const copy = { ...prev };
+      delete copy[art.id];
+      return copy;
+    });
+    if (expandedArticleId === art.id) {
+      setExpandedArticleId(null);
+    }
+    showToast(toastMessage);
+  };
+
+  const handleDeleteArticleItem = (art: Article) => {
+    if (onDeleteArticle) {
+      onDeleteArticle(art.id);
+    } else {
+      setLocalArticles((prev) => prev.filter((a) => a.id !== art.id));
+    }
+    setConfirmDeleteArticleId(null);
+    if (expandedArticleId === art.id) {
+      setExpandedArticleId(null);
+    }
+    showToast(`Deleted "${art.title}".`);
   };
 
   // User Actions
@@ -193,19 +308,19 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
   );
 
   return (
-    <div className="w-full bg-[#fafaf8] dark:bg-[#0c0d10] min-h-screen text-zinc-900 dark:text-zinc-100 font-sans pb-24">
+    <div className="w-full bg-[#FAF8F4] dark:bg-[#0C1422] min-h-screen text-[#1C1917] dark:text-[#EDF2F8] font-sans pb-24 transition-colors duration-700">
       {/* Top Banner */}
-      <div className="bg-white text-[#1C1917] px-6 py-4 border-b border-[#E6E0D6] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="bg-white/95 dark:bg-[#0E1828]/95 backdrop-blur-md text-[#1C1917] dark:text-[#EDF2F8] px-6 py-4 border-b border-[#E6E0D6] dark:border-[#203049] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-md bg-[#2F5A45]/10 flex items-center justify-center">
-            <Shield className="w-4 h-4 text-[#2F5A45]" />
+          <div className="w-9 h-9 rounded-md bg-[#2F5A45]/10 dark:bg-[#8CB5F0]/15 flex items-center justify-center">
+            <Shield className="w-4 h-4 text-[#2F5A45] dark:text-[#8CB5F0]" />
           </div>
           <div>
-            <h1 className="font-serif text-xl font-semibold text-[#1C1917] leading-tight">
+            <h1 className="font-serif text-xl font-semibold text-[#1C1917] dark:text-[#EDF2F8] leading-tight">
               Huemour Admin Desk
             </h1>
-            <p className="text-xs text-[#635E56]">
-              Users, welcome video, volume number, and passcode
+            <p className="text-xs text-[#635E56] dark:text-[#9CB0CA]">
+              Article approvals, users, welcome video, volume number, and passcode
             </p>
           </div>
         </div>
@@ -214,9 +329,9 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
           {onExit && (
             <button
               onClick={onExit}
-              className="flex items-center gap-2 px-4 py-2 rounded-md bg-[#FAF8F4] hover:bg-[#F3EFE7] text-[#1C1917] border border-[#DFD8CC] text-xs font-medium transition-colors"
+              className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#FAF8F4] dark:bg-[#142238] hover:bg-[#F3EFE7] dark:hover:bg-[#1C2F4B] text-[#1C1917] dark:text-[#EDF2F8] border border-[#DFD8CC] dark:border-[#263A59] text-xs font-medium transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5 text-[#2F5A45]" />
+              <ArrowLeft className="w-3.5 h-3.5 text-[#2F5A45] dark:text-[#8CB5F0]" />
               <span>Return to Journal</span>
             </button>
           )}
@@ -225,9 +340,9 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
 
       {/* Success Notification */}
       {successToast && (
-        <div className="max-w-5xl mx-auto px-4 mt-4 animate-in fade-in">
-          <div className="p-3 bg-emerald-900/90 border border-emerald-500 text-emerald-100 text-xs font-mono font-bold flex items-center gap-2 shadow-md">
-            <CheckCircle className="w-4 h-4 text-emerald-400" />
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
+          <div className="p-3 rounded-md bg-[#2F5A45] dark:bg-[#193052] border border-[#2F5A45] dark:border-[#8CB5F0]/40 text-white dark:text-[#E6F0FF] text-xs font-medium flex items-center gap-2 shadow-sm">
+            <CheckCircle className="w-4 h-4 text-[#CFEAD9] dark:text-[#8CB5F0] shrink-0" />
             <span>{successToast}</span>
           </div>
         </div>
@@ -235,20 +350,43 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
 
       {/* Main Container */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        {/* Navigation Tabs - Focused on the 3 core tasks */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-zinc-300 dark:border-zinc-800 pb-4 mb-6">
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#E6E0D6] dark:border-[#203049] pb-4 mb-6">
           <button
-            onClick={() => setActiveTab("users")}
-            className={`px-4 py-2 font-mono text-xs uppercase tracking-wider font-bold flex items-center gap-2 transition-all ${
-              activeTab === "users"
-                ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm"
-                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-250 dark:border-zinc-800"
+            onClick={() => setActiveTab("articles")}
+            className={`px-4 py-2 rounded-full text-xs font-medium flex items-center gap-2 transition-colors ${
+              activeTab === "articles"
+                ? "bg-[#2F5A45] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:text-[#0C1422]"
+                : "bg-white dark:bg-[#121C2E] text-[#524E47] dark:text-[#B4C4D8] hover:bg-[#F3EFE7] dark:hover:bg-[#1A2940] border border-[#DFD8CC] dark:border-[#22324A]"
             }`}
           >
-            <Users className="w-3.5 h-3.5 text-emerald-500" />
-            <span>User Management ({users.length})</span>
+            <FileCheck2 className="w-3.5 h-3.5" />
+            <span>Article Approvals</span>
+            {articleCounts.pending > 0 && (
+              <span
+                className={`min-w-[18px] h-[18px] px-1 text-[10px] font-semibold rounded-full flex items-center justify-center tabular-nums ${
+                  activeTab === "articles"
+                    ? "bg-[#FAF8F4] text-[#2F5A45] dark:bg-[#0C1422] dark:text-[#8CB5F0]"
+                    : "bg-[#C67A4B] text-white dark:bg-[#8CB5F0] dark:text-[#0C1422]"
+                }`}
+              >
+                {articleCounts.pending}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab("users")}
+            className={`px-4 py-2 rounded-full text-xs font-medium flex items-center gap-2 transition-colors ${
+              activeTab === "users"
+                ? "bg-[#2F5A45] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:text-[#0C1422]"
+                : "bg-white dark:bg-[#121C2E] text-[#524E47] dark:text-[#B4C4D8] hover:bg-[#F3EFE7] dark:hover:bg-[#1A2940] border border-[#DFD8CC] dark:border-[#22324A]"
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span className="tabular-nums">Users ({users.length})</span>
             {pendingAuthors.length > 0 && (
-              <span className="w-4 h-4 bg-amber-500 text-black text-[9px] font-bold rounded-full flex items-center justify-center">
+              <span className="min-w-[18px] h-[18px] px-1 bg-[#C67A4B] text-white text-[10px] font-semibold rounded-full flex items-center justify-center tabular-nums">
                 {pendingAuthors.length}
               </span>
             )}
@@ -256,40 +394,359 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
 
           <button
             onClick={() => setActiveTab("hero_video")}
-            className={`px-4 py-2 font-mono text-xs uppercase tracking-wider font-bold flex items-center gap-2 transition-all ${
+            className={`px-4 py-2 rounded-full text-xs font-medium flex items-center gap-2 transition-colors ${
               activeTab === "hero_video"
-                ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm"
-                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-250 dark:border-zinc-800"
+                ? "bg-[#2F5A45] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:text-[#0C1422]"
+                : "bg-white dark:bg-[#121C2E] text-[#524E47] dark:text-[#B4C4D8] hover:bg-[#F3EFE7] dark:hover:bg-[#1A2940] border border-[#DFD8CC] dark:border-[#22324A]"
             }`}
           >
-            <VideoIcon className="w-3.5 h-3.5 text-blue-500" />
-            <span>Hero Background Video</span>
+            <VideoIcon className="w-3.5 h-3.5" />
+            <span>Hero Video</span>
           </button>
 
           <button
             onClick={() => setActiveTab("vol_edition")}
-            className={`px-4 py-2 font-mono text-xs uppercase tracking-wider font-bold flex items-center gap-2 transition-all ${
+            className={`px-4 py-2 rounded-full text-xs font-medium flex items-center gap-2 transition-colors ${
               activeTab === "vol_edition"
-                ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm"
-                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-250 dark:border-zinc-800"
+                ? "bg-[#2F5A45] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:text-[#0C1422]"
+                : "bg-white dark:bg-[#121C2E] text-[#524E47] dark:text-[#B4C4D8] hover:bg-[#F3EFE7] dark:hover:bg-[#1A2940] border border-[#DFD8CC] dark:border-[#22324A]"
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5 text-amber-500" />
+            <BookOpen className="w-3.5 h-3.5" />
             <span>Volume & Edition</span>
           </button>
 
           <button
             onClick={() => setActiveTab("security")}
-            className={`px-4 py-2 font-mono text-xs uppercase tracking-wider font-bold flex items-center gap-2 transition-all ${
+            className={`px-4 py-2 rounded-full text-xs font-medium flex items-center gap-2 transition-colors ${
               activeTab === "security"
-                ? "bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-sm"
-                : "bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-250 dark:border-zinc-800"
+                ? "bg-[#2F5A45] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:text-[#0C1422]"
+                : "bg-white dark:bg-[#121C2E] text-[#524E47] dark:text-[#B4C4D8] hover:bg-[#F3EFE7] dark:hover:bg-[#1A2940] border border-[#DFD8CC] dark:border-[#22324A]"
             }`}
           >
-            <KeyRound className="w-3.5 h-3.5 text-zinc-500" />
-            <span>Admin Passcode</span>
+            <KeyRound className="w-3.5 h-3.5" />
+            <span>Passcode</span>
           </button>
         </div>
+
+        {/* ==================================================== */}
+        {/* TAB 0: ARTICLE APPROVALS                             */}
+        {/* ==================================================== */}
+        {activeTab === "articles" && (
+          <div className="space-y-6">
+            {/* Filter & Search Bar */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-center gap-5 overflow-x-auto no-scrollbar pb-1">
+                {(
+                  [
+                    { id: "pending_review", label: "Pending Review", count: articleCounts.pending },
+                    { id: "draft", label: "Drafts", count: articleCounts.draft },
+                    { id: "published", label: "Published", count: articleCounts.published },
+                    { id: "all", label: "All", count: articleCounts.all },
+                  ] as const
+                ).map((tab) => {
+                  const active = articleFilter === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setArticleFilter(tab.id)}
+                      className={`pb-1.5 border-b-[1.5px] text-sm whitespace-nowrap shrink-0 transition-colors tabular-nums ${
+                        active
+                          ? "border-[#2F5A45] text-[#1C1917] dark:border-[#8CB5F0] dark:text-[#EDF2F8] font-medium"
+                          : "border-transparent text-[#635E56] hover:text-[#1C1917] dark:text-[#9CB0CA] dark:hover:text-[#EDF2F8]"
+                      }`}
+                    >
+                      {tab.label}{" "}
+                      <span className="text-xs opacity-70">({tab.count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="relative w-full md:w-64 shrink-0">
+                <Search className="w-3.5 h-3.5 text-[#8A8378] dark:text-[#7E94B2] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Search title, author, topic..."
+                  value={searchArticle}
+                  onChange={(e) => setSearchArticle(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 rounded-full bg-white dark:bg-[#121C2E] border border-[#DFD8CC] dark:border-[#24344E] text-xs text-[#1C1917] dark:text-[#EDF2F8] placeholder-[#8E877D] dark:placeholder-[#7A8EA9] focus:outline-none focus:border-[#2F5A45] dark:focus:border-[#8CB5F0] transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* Articles List */}
+            {filteredArticles.length === 0 ? (
+              <div className="py-16 px-6 text-center rounded-lg border border-dashed border-[#DFD8CC] dark:border-[#24344E] bg-white/60 dark:bg-[#121C2E]/60">
+                <FileCheck2 className="w-7 h-7 mx-auto text-[#8A8378] dark:text-[#7E94B2] mb-3" />
+                <h3 className="font-serif text-2xl font-semibold text-[#1C1917] dark:text-[#EDF2F8]">
+                  {articleFilter === "pending_review"
+                    ? "All caught up — no essays awaiting review"
+                    : "No essays match this view"}
+                </h3>
+                <p className="text-sm text-[#635E56] dark:text-[#A4B4CB] mt-2 max-w-md mx-auto leading-relaxed">
+                  {articleFilter === "pending_review"
+                    ? "When authors click Submit for review in Writer Desk, their essays will land right here for you to preview, leave notes, and publish."
+                    : "Switch status tabs or clear your search to view other essays."}
+                </p>
+                {articleFilter === "pending_review" && (
+                  <button
+                    type="button"
+                    onClick={() => setArticleFilter("all")}
+                    className="mt-5 px-4 py-2 rounded-full border border-[#DFD8CC] dark:border-[#2A3F5F] bg-white dark:bg-[#142238] hover:border-[#2F5A45] dark:hover:border-[#8CB5F0] text-xs font-medium text-[#1C1917] dark:text-[#EDF2F8] transition-colors"
+                  >
+                    Browse all essays ({articleCounts.all})
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {filteredArticles.map((art) => {
+                  const status = art.status || "published";
+                  const isPending = status === "pending_review";
+                  const isPublished = status === "published";
+                  const isExpanded = expandedArticleId === art.id;
+                  const confirmingDelete = confirmDeleteArticleId === art.id;
+
+                  return (
+                    <article
+                      key={art.id}
+                      className={`rounded-lg border overflow-hidden transition-colors ${
+                        isPending
+                          ? "bg-[#FFFDF9] dark:bg-[#132035] border-[#C67A4B]/45 dark:border-[#8CB5F0]/40"
+                          : "bg-white dark:bg-[#121C2E] border-[#E6E0D6] dark:border-[#22324A]"
+                      }`}
+                    >
+                      <div className="p-5 sm:p-6 flex flex-col sm:flex-row gap-5">
+                        {/* Thumbnail */}
+                        {art.imageUrl && (
+                          <div className="w-full sm:w-32 h-36 sm:h-24 rounded-md overflow-hidden bg-[#EAE4D9] dark:bg-[#192840] shrink-0">
+                            <img
+                              src={art.imageUrl}
+                              alt=""
+                              className="w-full h-full object-cover"
+                            />
+                          </div>
+                        )}
+
+                        {/* Details & Actions */}
+                        <div className="flex-1 min-w-0 space-y-2.5">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[#635E56] dark:text-[#9CB0CA] tabular-nums">
+                            <span
+                              className={`font-medium ${
+                                isPending
+                                  ? "text-[#B85E31] dark:text-[#F2B284]"
+                                  : isPublished
+                                  ? "text-[#2F5A45] dark:text-[#8CB5F0]"
+                                  : "text-[#7D6639] dark:text-[#C5B38A]"
+                              }`}
+                            >
+                              {isPending
+                                ? "Pending review"
+                                : isPublished
+                                ? "Published"
+                                : "Draft"}
+                            </span>
+                            <span aria-hidden="true" className="opacity-50">·</span>
+                            <span>{CATEGORY_LABELS[art.category] || art.category}</span>
+                            <span aria-hidden="true" className="opacity-50">·</span>
+                            <span>{art.author}</span>
+                            <span aria-hidden="true" className="opacity-50">·</span>
+                            <span>{art.readTime}</span>
+                            <span aria-hidden="true" className="opacity-50">·</span>
+                            <span>{art.date}</span>
+                          </div>
+
+                          <div>
+                            <h3 className="font-serif text-2xl font-semibold text-[#1C1917] dark:text-[#EDF2F8] leading-snug">
+                              {art.title}
+                            </h3>
+                            <p className="text-sm text-[#5B564F] dark:text-[#A4B4CB] mt-1 line-clamp-2 leading-relaxed">
+                              {art.subtitle}
+                            </p>
+                          </div>
+
+                          {/* Existing editorial note display when collapsed */}
+                          {!isExpanded && art.editorialNotes && (
+                            <p className="text-xs text-[#635E56] dark:text-[#9CB0CA] italic border-l-2 border-[#C67A4B]/50 dark:border-[#8CB5F0]/50 pl-3 py-0.5">
+                              Note: {art.editorialNotes}
+                            </p>
+                          )}
+
+                          {/* Action Controls */}
+                          <div className="pt-2 flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedArticleId(isExpanded ? null : art.id)
+                              }
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#DFD8CC] dark:border-[#2A3E5D] bg-[#FAF8F4] dark:bg-[#0E1828] hover:border-[#2F5A45] dark:hover:border-[#8CB5F0] text-xs font-medium text-[#1C1917] dark:text-[#EDF2F8] transition-colors"
+                            >
+                              {isExpanded ? (
+                                <>
+                                  <EyeOff className="w-3.5 h-3.5" /> Hide Preview
+                                </>
+                              ) : (
+                                <>
+                                  <Eye className="w-3.5 h-3.5" /> Preview & Note
+                                </>
+                              )}
+                            </button>
+
+                            {!isPublished && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleArticleDecision(
+                                    art,
+                                    "published",
+                                    `Approved and published "${art.title}".`
+                                  )
+                                }
+                                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#2F5A45] hover:bg-[#244836] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:hover:bg-[#A6C7F5] dark:text-[#0C1422] text-xs font-medium transition-colors"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                Approve & Publish
+                              </button>
+                            )}
+
+                            {(isPending || isPublished) && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleArticleDecision(
+                                    art,
+                                    "draft",
+                                    isPending
+                                      ? `Returned "${art.title}" to drafts with your note.`
+                                      : `Unpublished "${art.title}" to drafts.`
+                                  )
+                                }
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#DFD8CC] dark:border-[#2A3E5D] hover:border-[#B85E31] dark:hover:border-[#F2B284] text-xs font-medium text-[#524E47] dark:text-[#B4C4D8] hover:text-[#1C1917] dark:hover:text-[#EDF2F8] transition-colors"
+                              >
+                                <CornerUpLeft className="w-3.5 h-3.5" />
+                                {isPending ? "Send Back to Draft" : "Unpublish"}
+                              </button>
+                            )}
+
+                            {confirmingDelete ? (
+                              <div className="inline-flex items-center gap-1.5 ml-auto">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteArticleItem(art)}
+                                  className="px-3 py-1.5 rounded-full bg-[#8B3A2E] hover:bg-[#732E24] text-white text-xs font-medium"
+                                >
+                                  Confirm Delete
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteArticleId(null)}
+                                  className="px-2 py-1.5 text-xs text-[#635E56] dark:text-[#9CB0CA]"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteArticleId(art.id)}
+                                title="Delete essay"
+                                aria-label={`Delete ${art.title}`}
+                                className="ml-auto p-1.5 rounded-full text-[#8A8378] dark:text-[#7E94B2] hover:text-[#8B3A2E] dark:hover:text-[#F29C8E] transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Expandable Full Preview & Editorial Feedback Note */}
+                      {isExpanded && (
+                        <div className="border-t border-[#E6E0D6] dark:border-[#22324A] bg-[#FAF8F4] dark:bg-[#0D1626] p-5 sm:p-6 space-y-5">
+                          <div className="space-y-3 max-w-2xl">
+                            <p className="text-[11.5px] font-medium text-[#635E56] dark:text-[#9CB0CA]">
+                              Essay Preview
+                            </p>
+                            <div className="font-serif text-[17.5px] leading-[1.72] text-[#2A2622] dark:text-[#DCE5F2] whitespace-pre-wrap">
+                              {art.content}
+                            </div>
+                          </div>
+
+                          {art.sources && art.sources.length > 0 && (
+                            <div className="pt-3 border-t border-[#E6E0D6] dark:border-[#203049] space-y-1.5">
+                              <p className="text-[11.5px] font-medium text-[#635E56] dark:text-[#9CB0CA]">
+                                Sources
+                              </p>
+                              <ul className="text-xs text-[#524E47] dark:text-[#A4B4CB] space-y-1 list-disc list-inside">
+                                {art.sources.map((src, i) => (
+                                  <li key={i}>{src}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+
+                          <div className="pt-3 border-t border-[#E6E0D6] dark:border-[#203049] space-y-2 max-w-2xl">
+                            <label
+                              htmlFor={`editorial-note-${art.id}`}
+                              className="block text-[12px] font-medium text-[#4A463F] dark:text-[#C5D2E4]"
+                            >
+                              Editorial note for the author <span className="font-normal text-[#8E877D] dark:text-[#7E94B2]">(optional)</span>
+                            </label>
+                            <textarea
+                              id={`editorial-note-${art.id}`}
+                              rows={2}
+                              value={getNoteValue(art)}
+                              onChange={(e) =>
+                                setNoteDrafts((prev) => ({
+                                  ...prev,
+                                  [art.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="Share feedback before approving or returning to draft..."
+                              className="w-full px-3.5 py-2.5 rounded-md bg-white dark:bg-[#121C2E] border border-[#DFD8CC] dark:border-[#24344E] text-sm text-[#1C1917] dark:text-[#EDF2F8] placeholder-[#8E877D] dark:placeholder-[#7A8EA9] focus:outline-none focus:border-[#2F5A45] dark:focus:border-[#8CB5F0] resize-y"
+                            />
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              {!isPublished && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleArticleDecision(
+                                      art,
+                                      "published",
+                                      `Approved and published "${art.title}".`
+                                    )
+                                  }
+                                  className="px-4 py-2 rounded-full bg-[#2F5A45] hover:bg-[#244836] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:hover:bg-[#A6C7F5] dark:text-[#0C1422] text-xs font-medium transition-colors"
+                                >
+                                  Approve & Publish with Note
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleArticleDecision(
+                                    art,
+                                    "draft",
+                                    `Saved note and moved "${art.title}" to drafts.`
+                                  )
+                                }
+                                className="px-4 py-2 rounded-full border border-[#DFD8CC] dark:border-[#2A3E5D] bg-white dark:bg-[#121C2E] hover:border-[#B85E31] dark:hover:border-[#F2B284] text-xs font-medium text-[#1C1917] dark:text-[#EDF2F8] transition-colors"
+                              >
+                                Send Back to Draft with Note
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* ==================================================== */}
         {/* TAB 1: USER MANAGEMENT                               */}
@@ -298,7 +755,7 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
           <div className="space-y-6">
             {/* Pending Author Approval Banner */}
             {pendingAuthors.length > 0 && (
-              <div className="p-4 bg-amber-500/10 border border-amber-500/40">
+              <div className="p-4 bg-amber-500/10 border border-amber-500/40 rounded-md">
                 <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-mono text-xs uppercase font-bold tracking-wider mb-2">
                   <Clock className="w-4 h-4 text-amber-600" />
                   <span>Pending Author Approvals ({pendingAuthors.length})</span>
@@ -307,18 +764,18 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                   {pendingAuthors.map((u) => (
                     <div
                       key={u.id}
-                      className="p-3 bg-white dark:bg-zinc-900 border border-amber-500/30 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3"
+                      className="p-3 bg-white dark:bg-[#121C2E] border border-amber-500/30 rounded-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3"
                     >
                       <div>
-                        <div className="font-serif font-bold text-sm text-foreground">{u.name}</div>
-                        <div className="text-xs font-mono text-zinc-500">{u.email}</div>
+                        <div className="font-serif font-bold text-sm text-[#1C1917] dark:text-[#EDF2F8]">{u.name}</div>
+                        <div className="text-xs font-mono text-[#635E56] dark:text-[#9CB0CA]">{u.email}</div>
                         {u.institution && (
-                          <div className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">
+                          <div className="text-[11px] text-[#2F5A45] dark:text-[#8CB5F0] mt-0.5">
                             {u.institution}
                           </div>
                         )}
                         {u.bio && (
-                          <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1 italic font-light">
+                          <p className="text-xs text-[#5B564F] dark:text-[#A4B4CB] mt-1 italic font-light">
                             "{u.bio}"
                           </p>
                         )}
@@ -326,13 +783,13 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => handleApproveAuthor(u.id)}
-                          className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-mono text-xs uppercase tracking-wider font-bold flex items-center gap-1.5"
+                          className="px-3 py-1.5 rounded-full bg-[#2F5A45] hover:bg-[#244836] text-white text-xs font-medium flex items-center gap-1.5"
                         >
                           <UserCheck className="w-3.5 h-3.5" /> Approve Author
                         </button>
                         <button
                           onClick={() => handleRejectAuthor(u.id)}
-                          className="px-2.5 py-1.5 border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 font-mono text-xs uppercase"
+                          className="px-3 py-1.5 rounded-full border border-[#DFD8CC] dark:border-[#2A3E5D] hover:bg-[#F3EFE7] dark:hover:bg-[#1A2940] text-[#524E47] dark:text-[#B4C4D8] text-xs font-medium"
                         >
                           Keep as Reader
                         </button>
@@ -344,38 +801,38 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
             )}
 
             {/* User Search & Stats Filter */}
-            <div className="p-4 bg-white dark:bg-zinc-900 border border-zinc-250 dark:border-zinc-800 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div className="p-4 rounded-lg bg-white dark:bg-[#121C2E] border border-[#E6E0D6] dark:border-[#22324A] flex flex-col sm:flex-row justify-between items-center gap-4">
               <div className="relative w-full sm:w-80">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[#8A8378] dark:text-[#7E94B2] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Filter users by name, email, or role..."
                   value={searchUser}
                   onChange={(e) => setSearchUser(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs font-mono text-foreground focus:outline-none focus:border-emerald-600"
+                  className="w-full pl-9 pr-3 py-1.5 rounded-full bg-[#FAF8F4] dark:bg-[#0C1422] border border-[#DFD8CC] dark:border-[#24344E] text-xs text-[#1C1917] dark:text-[#EDF2F8] focus:outline-none focus:border-[#2F5A45] dark:focus:border-[#8CB5F0]"
                 />
               </div>
 
-              <div className="flex items-center gap-3 text-xs font-mono text-zinc-500">
+              <div className="flex items-center gap-3 text-xs text-[#635E56] dark:text-[#9CB0CA] tabular-nums">
                 <span>
-                  Admins: <strong>{users.filter((u) => u.role === "admin").length}</strong>
+                  Admins: <strong className="text-[#1C1917] dark:text-[#EDF2F8]">{users.filter((u) => u.role === "admin").length}</strong>
                 </span>
-                <span>•</span>
+                <span>·</span>
                 <span>
-                  Authors: <strong>{users.filter((u) => u.role === "author").length}</strong>
+                  Authors: <strong className="text-[#1C1917] dark:text-[#EDF2F8]">{users.filter((u) => u.role === "author").length}</strong>
                 </span>
-                <span>•</span>
+                <span>·</span>
                 <span>
-                  Readers: <strong>{users.filter((u) => u.role === "user").length}</strong>
+                  Readers: <strong className="text-[#1C1917] dark:text-[#EDF2F8]">{users.filter((u) => u.role === "user").length}</strong>
                 </span>
               </div>
             </div>
 
             {/* Users Roster Table */}
-            <div className="bg-white dark:bg-zinc-900 border border-zinc-250 dark:border-zinc-800 overflow-x-auto shadow-sm">
+            <div className="bg-white dark:bg-[#121C2E] border border-[#E6E0D6] dark:border-[#22324A] rounded-lg overflow-x-auto shadow-sm">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
-                  <tr className="bg-zinc-100 dark:bg-zinc-800/80 border-b border-zinc-250 dark:border-zinc-800 text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                  <tr className="bg-[#F3EFE7] dark:bg-[#162338] border-b border-[#E6E0D6] dark:border-[#22324A] text-[10px] font-mono uppercase tracking-wider text-[#635E56] dark:text-[#9CB0CA]">
                     <th className="py-2.5 px-4 font-bold">User Identity</th>
                     <th className="py-2.5 px-4 font-bold">Correspondence</th>
                     <th className="py-2.5 px-4 font-bold">Role</th>
@@ -383,28 +840,28 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                     <th className="py-2.5 px-4 font-bold text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800 font-sans">
+                <tbody className="divide-y divide-[#EEE8DE] dark:divide-[#203049] font-sans">
                   {filteredUsers.map((u) => (
-                    <tr key={u.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-850/50 transition-colors">
+                    <tr key={u.id} className="hover:bg-[#FAF8F4] dark:hover:bg-[#16243B] transition-colors">
                       <td className="py-3 px-4">
-                        <div className="font-serif font-bold text-sm text-foreground">{u.name}</div>
+                        <div className="font-serif font-bold text-sm text-[#1C1917] dark:text-[#EDF2F8]">{u.name}</div>
                         {u.institution && (
-                          <div className="text-[10px] font-mono text-zinc-500 mt-0.5">{u.institution}</div>
+                          <div className="text-[10px] font-mono text-[#635E56] dark:text-[#9CB0CA] mt-0.5">{u.institution}</div>
                         )}
                       </td>
-                      <td className="py-3 px-4 font-mono text-zinc-600 dark:text-zinc-400">
+                      <td className="py-3 px-4 font-mono text-[#5B564F] dark:text-[#A4B4CB]">
                         {u.email}
                       </td>
                       <td className="py-3 px-4">
                         <select
                           value={u.role}
                           onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole)}
-                          className={`px-2 py-1 text-[10px] font-mono uppercase font-bold border focus:outline-none ${
+                          className={`px-2 py-1 rounded text-[10px] font-mono uppercase font-bold border focus:outline-none ${
                             u.role === "admin"
                               ? "bg-amber-100 dark:bg-amber-950/60 border-amber-400 text-amber-800 dark:text-amber-300"
                               : u.role === "author"
                               ? "bg-emerald-100 dark:bg-emerald-950/60 border-emerald-400 text-emerald-800 dark:text-emerald-300"
-                              : "bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300"
+                              : "bg-zinc-100 dark:bg-[#1B2B44] border-zinc-300 dark:border-[#2C4263] text-zinc-700 dark:text-[#C5D4E8]"
                           }`}
                         >
                           <option value="user">Reader</option>
@@ -414,7 +871,7 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                       </td>
                       <td className="py-3 px-4">
                         <span
-                          className={`inline-block px-2 py-0.5 text-[9px] font-mono uppercase tracking-wider font-bold ${
+                          className={`inline-block px-2 py-0.5 rounded text-[9px] font-mono uppercase tracking-wider font-bold ${
                             u.status === "approved"
                               ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-800 dark:text-emerald-300"
                               : "bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300"
@@ -426,7 +883,7 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                       <td className="py-3 px-4 text-right">
                         <button
                           onClick={() => handleDeleteUser(u.id, u.name)}
-                          className="p-1 text-zinc-400 hover:text-rose-600 transition-colors"
+                          className="p-1 text-[#8A8378] hover:text-rose-600 transition-colors"
                           title="Delete user"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -436,7 +893,7 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                   ))}
                   {filteredUsers.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="py-8 text-center text-xs font-mono text-zinc-500">
+                      <td colSpan={5} className="py-8 text-center text-xs font-mono text-[#635E56] dark:text-[#9CB0CA]">
                         No registered users match your query.
                       </td>
                     </tr>
@@ -452,23 +909,22 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
         {/* ==================================================== */}
         {activeTab === "hero_video" && (
           <div className="space-y-6">
-            <div className="p-6 bg-white dark:bg-zinc-900 border border-zinc-250 dark:border-zinc-800 space-y-4">
-              <div className="border-b border-zinc-200 dark:border-zinc-800 pb-3">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-emerald-600 dark:text-emerald-400 font-bold">
+            <div className="p-6 rounded-lg bg-white dark:bg-[#121C2E] border border-[#E6E0D6] dark:border-[#22324A] space-y-4">
+              <div className="border-b border-[#E6E0D6] dark:border-[#203049] pb-3">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#2F5A45] dark:text-[#8CB5F0] font-bold">
                   MASTHEAD MEDIA CONFIGURATION
                 </span>
-                <h3 className="font-serif text-xl font-bold text-foreground">Hero Background Video</h3>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
+                <h3 className="font-serif text-xl font-bold text-[#1C1917] dark:text-[#EDF2F8]">Hero Background Video</h3>
+                <p className="text-xs text-[#635E56] dark:text-[#9CB0CA] mt-1">
                   The subtle looping video displayed softly behind the Huemour welcome banner.
                 </p>
               </div>
 
-              {/* Video Preview Box */}
               <div className="space-y-2">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 font-bold">
+                <div className="text-[10px] font-mono uppercase tracking-wider text-[#635E56] dark:text-[#9CB0CA] font-bold">
                   Active Video Feed Preview:
                 </div>
-                <div className="relative w-full h-56 sm:h-72 bg-black overflow-hidden border border-zinc-300 dark:border-zinc-700 shadow-inner flex items-center justify-center">
+                <div className="relative w-full h-56 sm:h-72 bg-black rounded-md overflow-hidden border border-[#DFD8CC] dark:border-[#263854] shadow-inner flex items-center justify-center">
                   <video
                     key={heroVideoUrl}
                     src={heroVideoUrl}
@@ -478,17 +934,16 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                     muted
                     playsInline
                   />
-                  <div className="absolute bottom-2 left-2 px-2 py-0.5 bg-black/70 text-emerald-400 font-mono text-[9px] uppercase tracking-wider flex items-center gap-1.5">
+                  <div className="absolute bottom-2 left-2 px-2 py-0.5 bg-black/70 text-emerald-400 font-mono text-[9px] uppercase tracking-wider flex items-center gap-1.5 rounded">
                     <Play className="w-2.5 h-2.5 fill-current" />
                     <span>CURRENT FEED ACTIVE</span>
                   </div>
                 </div>
               </div>
 
-              {/* Video URL Form */}
               <form onSubmit={handleSaveVideoSettings} className="space-y-4 pt-2">
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500 font-bold mb-1">
+                  <label className="block text-[10px] font-mono uppercase tracking-widest text-[#635E56] dark:text-[#9CB0CA] font-bold mb-1">
                     Video Source URL / Local Asset Path
                   </label>
                   <input
@@ -496,10 +951,10 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                     value={heroVideoUrl}
                     onChange={(e) => setHeroVideoUrl(e.target.value)}
                     placeholder="/assets/eagle-flying.mp4"
-                    className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono text-xs text-foreground focus:outline-none focus:border-emerald-600"
+                    className="w-full px-3 py-2 rounded-md bg-[#FAF8F4] dark:bg-[#0C1422] border border-[#DFD8CC] dark:border-[#24344E] font-mono text-xs text-[#1C1917] dark:text-[#EDF2F8] focus:outline-none focus:border-[#2F5A45] dark:focus:border-[#8CB5F0]"
                     required
                   />
-                  <div className="mt-1 flex items-center justify-between text-[10px] font-mono text-zinc-500">
+                  <div className="mt-1 flex items-center justify-between text-[10px] font-mono text-[#635E56] dark:text-[#9CB0CA]">
                     <span>Default Lifetime Video: <code>/assets/eagle-flying.mp4</code></span>
                     <button
                       type="button"
@@ -511,10 +966,10 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E6E0D6] dark:border-[#203049]">
                   <button
                     type="submit"
-                    className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white font-mono text-xs uppercase tracking-wider font-bold flex items-center gap-1.5 shadow-sm"
+                    className="px-5 py-2 rounded-full bg-[#2F5A45] hover:bg-[#244836] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:hover:bg-[#A6C7F5] dark:text-[#0C1422] text-xs font-medium flex items-center gap-1.5 shadow-sm"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>Save Video Settings</span>
@@ -530,37 +985,35 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
         {/* ==================================================== */}
         {activeTab === "vol_edition" && (
           <div className="space-y-6">
-            <div className="p-6 bg-white dark:bg-zinc-900 border border-zinc-250 dark:border-zinc-800 space-y-4">
-              <div className="border-b border-zinc-200 dark:border-zinc-800 pb-3">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-amber-600 dark:text-amber-400 font-bold">
+            <div className="p-6 rounded-lg bg-white dark:bg-[#121C2E] border border-[#E6E0D6] dark:border-[#22324A] space-y-4">
+              <div className="border-b border-[#E6E0D6] dark:border-[#203049] pb-3">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#B85E31] dark:text-[#F2B284] font-bold">
                   PUBLICATION METADATA
                 </span>
-                <h3 className="font-serif text-xl font-bold text-foreground">Volume & Edition Header</h3>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
+                <h3 className="font-serif text-xl font-bold text-[#1C1917] dark:text-[#EDF2F8]">Volume & Edition Header</h3>
+                <p className="text-xs text-[#635E56] dark:text-[#9CB0CA] mt-1">
                   Adjust the masthead volume number and edition subtitle printed across the front page.
                 </p>
               </div>
 
-              {/* Live Preview Card */}
-              <div className="p-4 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 space-y-2">
-                <div className="text-[9px] font-mono uppercase tracking-wider text-zinc-400 font-bold">
+              <div className="p-4 rounded-md bg-[#FAF8F4] dark:bg-[#0C1422] border border-[#E6E0D6] dark:border-[#203049] space-y-2">
+                <div className="text-[9px] font-mono uppercase tracking-wider text-[#8A8378] dark:text-[#7E94B2] font-bold">
                   Live Masthead Display Preview:
                 </div>
-                <div className="flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 pb-2 text-xs">
-                  <span className="font-medium text-[#1C1917]">
-                    Huemour · <span className="text-[#2F5A45]">{issueEdition || "Wisdom & Grounded Knowledge"}</span>
+                <div className="flex items-center justify-between border-b border-[#E6E0D6] dark:border-[#203049] pb-2 text-xs">
+                  <span className="font-medium text-[#1C1917] dark:text-[#EDF2F8]">
+                    Huemour · <span className="text-[#2F5A45] dark:text-[#8CB5F0]">{issueEdition || "Wisdom & Grounded Knowledge"}</span>
                   </span>
-                  <span className="px-2 py-0.5 rounded bg-[#F3EFE7] text-[#1C1917] font-medium">
+                  <span className="px-2 py-0.5 rounded bg-[#F3EFE7] dark:bg-[#162338] text-[#1C1917] dark:text-[#EDF2F8] font-medium">
                     {volumeNumber || "Volume 1"}
                   </span>
                 </div>
               </div>
 
-              {/* Form */}
               <form onSubmit={handleSaveVolEdition} className="space-y-4 pt-2">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500 font-bold mb-1">
+                    <label className="block text-[10px] font-mono uppercase tracking-widest text-[#635E56] dark:text-[#9CB0CA] font-bold mb-1">
                       Volume Identifier
                     </label>
                     <input
@@ -568,13 +1021,13 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                       value={volumeNumber}
                       onChange={(e) => setVolumeNumber(e.target.value)}
                       placeholder="e.g. VOL. 1 or VOL. XXIV"
-                      className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono text-xs text-foreground focus:outline-none focus:border-amber-600"
+                      className="w-full px-3 py-2 rounded-md bg-[#FAF8F4] dark:bg-[#0C1422] border border-[#DFD8CC] dark:border-[#24344E] font-mono text-xs text-[#1C1917] dark:text-[#EDF2F8] focus:outline-none focus:border-[#2F5A45] dark:focus:border-[#8CB5F0]"
                       required
                     />
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500 font-bold mb-1">
+                    <label className="block text-[10px] font-mono uppercase tracking-widest text-[#635E56] dark:text-[#9CB0CA] font-bold mb-1">
                       Edition Tagline
                     </label>
                     <input
@@ -582,16 +1035,16 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                       value={issueEdition}
                       onChange={(e) => setIssueEdition(e.target.value)}
                       placeholder="e.g. SPECIAL FIELD EDITION"
-                      className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono text-xs text-foreground focus:outline-none focus:border-amber-600"
+                      className="w-full px-3 py-2 rounded-md bg-[#FAF8F4] dark:bg-[#0C1422] border border-[#DFD8CC] dark:border-[#24344E] font-mono text-xs text-[#1C1917] dark:text-[#EDF2F8] focus:outline-none focus:border-[#2F5A45] dark:focus:border-[#8CB5F0]"
                       required
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center justify-end gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E6E0D6] dark:border-[#203049]">
                   <button
                     type="submit"
-                    className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white font-mono text-xs uppercase tracking-wider font-bold flex items-center gap-1.5 shadow-sm"
+                    className="px-5 py-2 rounded-full bg-[#2F5A45] hover:bg-[#244836] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:hover:bg-[#A6C7F5] dark:text-[#0C1422] text-xs font-medium flex items-center gap-1.5 shadow-sm"
                   >
                     <Save className="w-3.5 h-3.5" />
                     <span>Apply Publication Changes</span>
@@ -607,26 +1060,26 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
         {/* ==================================================== */}
         {activeTab === "security" && (
           <div className="space-y-6">
-            <div className="p-6 bg-white dark:bg-zinc-900 border border-zinc-250 dark:border-zinc-800 space-y-4">
-              <div className="border-b border-zinc-200 dark:border-zinc-800 pb-3">
-                <span className="text-[10px] font-mono uppercase tracking-widest text-zinc-500 font-bold">
+            <div className="p-6 rounded-lg bg-white dark:bg-[#121C2E] border border-[#E6E0D6] dark:border-[#22324A] space-y-4">
+              <div className="border-b border-[#E6E0D6] dark:border-[#203049] pb-3">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#635E56] dark:text-[#9CB0CA] font-bold">
                   ADMIN PASSCODE & CREDENTIALS
                 </span>
-                <h3 className="font-serif text-xl font-bold text-foreground">Update Admin Passcode</h3>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-1">
+                <h3 className="font-serif text-xl font-bold text-[#1C1917] dark:text-[#EDF2F8]">Update Admin Passcode</h3>
+                <p className="text-xs text-[#635E56] dark:text-[#9CB0CA] mt-1">
                   Change the root administrative access code for the on-site desk.
                 </p>
               </div>
 
               {passMsg && (
-                <div className="p-3 bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-400 text-emerald-800 dark:text-emerald-300 text-xs font-mono">
+                <div className="p-3 rounded-md bg-emerald-100 dark:bg-emerald-950/60 border border-emerald-400 text-emerald-800 dark:text-emerald-300 text-xs font-mono">
                   {passMsg}
                 </div>
               )}
 
               <form onSubmit={handleUpdatePassword} className="space-y-4 max-w-md">
                 <div>
-                  <label className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500 font-bold mb-1">
+                  <label className="block text-[10px] font-mono uppercase tracking-widest text-[#635E56] dark:text-[#9CB0CA] font-bold mb-1">
                     New Admin Passcode
                   </label>
                   <input
@@ -634,15 +1087,15 @@ export default function AdminPortal({ onExit }: AdminPortalProps) {
                     value={newPass}
                     onChange={(e) => setNewPass(e.target.value)}
                     placeholder="Enter at least 4 characters..."
-                    className="w-full px-3 py-2 bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 font-mono text-xs text-foreground focus:outline-none focus:border-amber-600"
+                    className="w-full px-3 py-2 rounded-md bg-[#FAF8F4] dark:bg-[#0C1422] border border-[#DFD8CC] dark:border-[#24344E] font-mono text-xs text-[#1C1917] dark:text-[#EDF2F8] focus:outline-none focus:border-[#2F5A45] dark:focus:border-[#8CB5F0]"
                     required
                   />
-                  <p className="text-[10px] font-mono text-zinc-400 mt-1">Current default passcode: <code>paen123</code></p>
+                  <p className="text-[10px] font-mono text-[#8A8378] dark:text-[#7E94B2] mt-1">Current default passcode: <code>paen123</code></p>
                 </div>
 
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-mono text-xs uppercase tracking-wider font-bold"
+                  className="px-5 py-2 rounded-full bg-[#2F5A45] hover:bg-[#244836] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:hover:bg-[#A6C7F5] dark:text-[#0C1422] text-xs font-medium"
                 >
                   Update Passcode
                 </button>

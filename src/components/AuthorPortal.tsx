@@ -173,6 +173,8 @@ export default function AuthorPortal({
       "ok",
       targetStatus === "published"
         ? "Published to the journal."
+        : targetStatus === "pending_review"
+        ? "Submitted to the Admin Desk for review."
         : "Saved as a draft."
     );
     resetComposer();
@@ -193,6 +195,20 @@ export default function AuthorPortal({
 
   const handleTogglePublish = (art: Article) => {
     const isLive = art.status === "published" || !art.status;
+    if (currentUser.role !== "admin") {
+      if (isLive) {
+        onSaveArticle({ ...art, status: "draft", factChecked: false });
+        flashNotice("ok", "Moved to drafts.");
+      } else {
+        onSaveArticle({
+          ...art,
+          status: "pending_review",
+          submittedAt: new Date().toISOString(),
+        });
+        flashNotice("ok", "Submitted to the Admin Desk for review.");
+      }
+      return;
+    }
     onSaveArticle({
       ...art,
       status: isLive ? "draft" : "published",
@@ -526,10 +542,16 @@ export default function AuthorPortal({
             </button>
             <button
               type="button"
-              onClick={() => handleSaveEssay("published")}
+              onClick={() =>
+                handleSaveEssay(currentUser.role === "admin" ? "published" : "pending_review")
+              }
               className="px-6 py-2.5 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] text-[13.5px] font-medium transition-colors"
             >
-              {editingId ? "Save & Publish" : "Publish"}
+              {currentUser.role === "admin"
+                ? editingId
+                  ? "Save & Publish"
+                  : "Publish"
+                : "Submit for review"}
             </button>
           </div>
         </section>
@@ -578,6 +600,11 @@ export default function AuthorPortal({
                         {art.title}
                       </h3>
                       <p className="text-sm text-[#635E56] line-clamp-1">{art.subtitle}</p>
+                      {art.editorialNotes && (
+                        <p className="text-xs text-[#635E56] italic border-l-2 border-[#C67A4B]/60 pl-2.5 py-0.5 mt-1">
+                          Editor note: {art.editorialNotes}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
@@ -594,7 +621,13 @@ export default function AuthorPortal({
                         onClick={() => handleTogglePublish(art)}
                         className="px-3 py-1.5 rounded-full border border-[#DCD4C6] hover:border-[#2F5A45] text-[12.5px] text-[#4A463F] transition-colors"
                       >
-                        {isLive ? "Unpublish" : "Publish"}
+                        {isLive
+                          ? "Unpublish"
+                          : currentUser.role === "admin"
+                          ? "Publish"
+                          : art.status === "pending_review"
+                          ? "Resubmit"
+                          : "Submit for review"}
                       </button>
                       {confirming ? (
                         <div className="inline-flex items-center gap-1">

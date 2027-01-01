@@ -2,6 +2,8 @@ export type Category = "tech" | "science" | "politics" | "culture" | "finance";
 
 export type UserRole = "user" | "author" | "admin";
 export type UserStatus = "approved" | "pending_approval" | "suspended";
+export type SupporterTier = "free" | "supporter";
+export type HighlightColor = "sage" | "amber" | "stone";
 
 export interface User {
   id: string;
@@ -15,6 +17,9 @@ export interface User {
   institution?: string;
   createdAt: string;
   requestedRole?: UserRole;
+  supporterTier?: SupporterTier;
+  supporterAmount?: 1.99 | 2.99;
+  supporterSince?: string;
 }
 
 export type ArticleStatus = "published" | "pending_review" | "draft";
@@ -34,7 +39,7 @@ export interface Article {
   readTime: string;
   sources: string[];
   factChecked: boolean;
-  objectivityRating: number; // e.g., 98%
+  objectivityRating: number;
   likes: number;
   status?: ArticleStatus;
   editorialNotes?: string;
@@ -59,6 +64,45 @@ export interface Comment {
   author: string;
   text: string;
   date: string;
+  isSupporter?: boolean;
+}
+
+export interface Highlight {
+  id: string;
+  articleId: string;
+  articleTitle: string;
+  userId: string;
+  quote: string;
+  note?: string;
+  color: HighlightColor;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Question {
+  id: string;
+  authorName: string;
+  authorId: string;
+  articleId?: string;
+  articleTitle?: string;
+  question: string;
+  answer?: string;
+  answeredAt?: string;
+  status: "open" | "answered";
+  isPublic: boolean;
+  isPriority?: boolean;
+  upvotes: number;
+  upvotedBy: string[];
+  createdAt: string;
+}
+
+export interface SupportTip {
+  id: string;
+  supporterName: string;
+  userId?: string;
+  amount: number;
+  message?: string;
+  createdAt: string;
 }
 
 export type ReadingTheme = "standard" | "high-contrast" | "editorial-sepia";
@@ -111,4 +155,3 @@ export interface CartItem {
   imageUrl: string;
   variant?: string;
 }
-

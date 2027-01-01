@@ -1,11 +1,13 @@
 import { useState, useRef, useEffect } from "react";
-import { Category, User as UserType } from "../types";
+import { User as UserType } from "../types";
+import { isUserSupporter } from "../lib/db";
 import { BookMarked, Feather, ShieldCheck, LogOut, ChevronDown } from "lucide-react";
 
+export type PrimaryView = "journal" | "notebook" | "qa" | "support" | "videos";
+
 interface EditorialHeaderProps {
-  currentCategory: Category | "all" | "saved" | "videos";
-  setCategory: (cat: Category | "all" | "saved" | "videos") => void;
-  bookmarksCount: number;
+  activeView: PrimaryView;
+  onNavigateView: (view: PrimaryView) => void;
   onAdminToggle: () => void;
   isAdminMode: boolean;
   onOpenAuth: () => void;
@@ -13,14 +15,12 @@ interface EditorialHeaderProps {
   onLogout: () => void;
   onOpenAuthorDesk: () => void;
   isAuthorMode: boolean;
-  onNavigateToShop: () => void;
   isShopMode?: boolean;
 }
 
 export default function EditorialHeader({
-  currentCategory,
-  setCategory,
-  bookmarksCount,
+  activeView,
+  onNavigateView,
   onAdminToggle,
   isAdminMode,
   onOpenAuth,
@@ -28,7 +28,6 @@ export default function EditorialHeader({
   onLogout,
   onOpenAuthorDesk,
   isAuthorMode,
-  onNavigateToShop,
   isShopMode,
 }: EditorialHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -44,35 +43,45 @@ export default function EditorialHeader({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const canWrite =
+    Boolean(currentUser) &&
+    (currentUser?.role === "admin" ||
+      (currentUser?.role === "author" && currentUser?.status === "approved"));
+
+  const showSupporterHint =
+    Boolean(currentUser) && currentUser?.role === "user" && isUserSupporter(currentUser);
+
+  const isOverlayMode = Boolean(isShopMode || isAdminMode || isAuthorMode);
+
   const navItems: {
     id: string;
     label: string;
+    view: PrimaryView;
     active: boolean;
-    onClick: () => void;
   }[] = [
     {
       id: "nav-journal",
       label: "Journal",
-      active: !isShopMode && !isAdminMode && !isAuthorMode && currentCategory !== "videos" && currentCategory !== "saved",
-      onClick: () => setCategory("all"),
+      view: "journal",
+      active: !isOverlayMode && activeView === "journal",
     },
     {
-      id: "nav-videos",
-      label: "Films",
-      active: !isShopMode && !isAdminMode && !isAuthorMode && currentCategory === "videos",
-      onClick: () => setCategory("videos"),
+      id: "nav-notebook",
+      label: "Notebook",
+      view: "notebook",
+      active: !isOverlayMode && activeView === "notebook",
     },
     {
-      id: "nav-saved",
-      label: bookmarksCount > 0 ? `Saved (${bookmarksCount})` : "Saved",
-      active: !isShopMode && !isAdminMode && !isAuthorMode && currentCategory === "saved",
-      onClick: () => setCategory("saved"),
+      id: "nav-qa",
+      label: "Q&A",
+      view: "qa",
+      active: !isOverlayMode && activeView === "qa",
     },
     {
-      id: "nav-shop",
-      label: "Shop",
-      active: Boolean(isShopMode),
-      onClick: onNavigateToShop,
+      id: "nav-support",
+      label: "Support",
+      view: "support",
+      active: !isOverlayMode && activeView === "support",
     },
   ];
 
@@ -85,19 +94,19 @@ export default function EditorialHeader({
         {/* Left: Calm serif brand wordmark */}
         <button
           id="main-masthead-title"
-          onClick={() => setCategory("all")}
+          onClick={() => onNavigateView("journal")}
           className="font-serif text-2xl sm:text-[1.65rem] font-semibold tracking-tight text-[#1C1917] hover:text-[#2F5A45] transition-colors whitespace-nowrap shrink-0"
         >
           Huemour
         </button>
 
-        {/* Center: Concise single-line navigation links */}
+        {/* Center: 4 concise single-line navigation links */}
         <nav aria-label="Primary" className="hidden sm:flex items-center gap-7 lg:gap-9">
           {navItems.map((item) => (
             <button
               key={item.id}
               id={item.id}
-              onClick={item.onClick}
+              onClick={() => onNavigateView(item.view)}
               className={`relative text-[14px] whitespace-nowrap transition-colors py-1 ${
                 item.active
                   ? "text-[#1C1917] font-medium"
@@ -120,24 +129,30 @@ export default function EditorialHeader({
                 onClick={() => setMenuOpen((prev) => !prev)}
                 className="flex items-center gap-2 px-3 py-1.5 rounded-full border border-[#DDD5C8] bg-white text-[13px] font-medium text-[#1C1917] hover:border-[#2F5A45] transition-colors whitespace-nowrap"
               >
-                <span className="max-w-[110px] truncate">{currentUser.name}</span>
+                <span className="max-w-[120px] truncate">{currentUser.name}</span>
                 <ChevronDown className="w-3.5 h-3.5 text-[#635E56]" />
               </button>
 
               {menuOpen && (
-                <div className="absolute right-0 mt-2 w-48 bg-white border border-[#E6E0D6] rounded-md shadow-lg py-1.5 z-50 text-[13px]">
+                <div className="absolute right-0 mt-2 w-52 bg-white border border-[#E6E0D6] rounded-md shadow-lg py-1.5 z-50 text-[13px]">
+                  {showSupporterHint && (
+                    <div className="px-3.5 py-1.5 text-[11.5px] text-[#2F5A45] border-b border-[#F2ECE2] mb-1">
+                      Supporter
+                    </div>
+                  )}
+
                   <button
                     onClick={() => {
-                      setCategory("saved");
+                      onNavigateView("notebook");
                       setMenuOpen(false);
                     }}
                     className="w-full px-3.5 py-2 text-left text-[#1C1917] hover:bg-[#F3EFE7] flex items-center gap-2"
                   >
                     <BookMarked className="w-3.5 h-3.5 text-[#635E56]" />
-                    Saved ({bookmarksCount})
+                    Notebook
                   </button>
 
-                  {currentUser.role === "author" && currentUser.status === "approved" && (
+                  {canWrite && (
                     <button
                       onClick={() => {
                         onOpenAuthorDesk();
@@ -197,7 +212,7 @@ export default function EditorialHeader({
         {navItems.map((item) => (
           <button
             key={item.id}
-            onClick={item.onClick}
+            onClick={() => onNavigateView(item.view)}
             className={`whitespace-nowrap px-2 py-0.5 ${
               item.active ? "text-[#2F5A45] font-medium" : "text-[#635E56]"
             }`}

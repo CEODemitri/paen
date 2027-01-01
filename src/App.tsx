@@ -1,6 +1,6 @@
 import { useState, useEffect, MouseEvent } from "react";
 import "./App.css";
-import EditorialHeader from "./components/EditorialHeader";
+import EditorialHeader, { PrimaryView } from "./components/EditorialHeader";
 import EditorialHero from "./components/EditorialHero";
 import AdminPortal from "./components/AdminPortal";
 import AuthorPortal from "./components/AuthorPortal";
@@ -9,8 +9,23 @@ import ArticleCard from "./components/ArticleCard";
 import ArticleDetail from "./components/ArticleDetail";
 import VideoBroadcast from "./components/VideoBroadcast";
 import ShopView from "./components/ShopView";
-import Footer from "./components/ui/Footer";
-import { Article, Video, Comment, ReadingTheme, TextSize, Category, User } from "./types";
+import NotebookView from "./components/NotebookView";
+import QandAView from "./components/QandAView";
+import SupportView from "./components/SupportView";
+import Footer, { FooterTarget } from "./components/ui/Footer";
+import {
+  Article,
+  Video,
+  Comment,
+  ReadingTheme,
+  TextSize,
+  Category,
+  User,
+  Highlight,
+  HighlightColor,
+  Question,
+  SupportTip,
+} from "./types";
 import {
   loadArticles,
   saveArticles,
@@ -19,6 +34,15 @@ import {
   saveComments,
   loadBookmarks,
   saveBookmarks,
+  loadHighlights,
+  saveHighlights,
+  FREE_HIGHLIGHT_LIMIT,
+  loadQuestions,
+  saveQuestions,
+  loadTips,
+  saveTips,
+  isUserSupporter,
+  updateUserSupporterTier,
   loadSiteSettings,
   SiteSettings,
   getCurrentUser,
@@ -41,11 +65,15 @@ function App() {
   const [videos, setVideosState] = useState<Video[]>([]);
   const [comments, setCommentsState] = useState<Comment[]>([]);
   const [bookmarks, setBookmarksState] = useState<string[]>([]);
+  const [highlights, setHighlightsState] = useState<Highlight[]>([]);
+  const [questions, setQuestionsState] = useState<Question[]>([]);
+  const [tips, setTipsState] = useState<SupportTip[]>([]);
   const [currentUser, setCurrentUserState] = useState<User | null>(null);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(loadSiteSettings);
 
   // Navigation / UI State
-  const [currentCategory, setCategory] = useState<Category | "all" | "saved" | "videos">("all");
+  const [activeView, setActiveView] = useState<PrimaryView>("journal");
+  const [currentCategory, setCategory] = useState<Category | "all">("all");
   const [isShopOpen, setIsShopOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeArticle, setActiveArticle] = useState<Article | null>(null);
@@ -57,12 +85,21 @@ function App() {
   const [readingTheme, setReadingTheme] = useState<ReadingTheme>("standard");
   const [textSize, setTextSize] = useState<TextSize>("base");
 
+  const isSupporter = isUserSupporter(currentUser);
+  const canOpenWriterDesk =
+    Boolean(currentUser) &&
+    (currentUser?.role === "admin" ||
+      (currentUser?.role === "author" && currentUser?.status === "approved"));
+
   useEffect(() => {
     const refreshAllData = () => {
       setArticlesState(loadArticles());
       setVideosState(loadVideos());
       setCommentsState(loadComments());
       setBookmarksState(loadBookmarks());
+      setHighlightsState(loadHighlights());
+      setQuestionsState(loadQuestions());
+      setTipsState(loadTips());
       setCurrentUserState(getCurrentUser());
       setSiteSettings(loadSiteSettings());
     };
@@ -92,6 +129,16 @@ function App() {
       window.removeEventListener("paen_navigate", handleCustomNavigate);
     };
   }, []);
+
+  const navigateToView = (view: PrimaryView) => {
+    setActiveView(view);
+    if (view === "journal") setCategory("all");
+    setActiveArticle(null);
+    setIsAdminMode(false);
+    setIsAuthorMode(false);
+    setIsShopOpen(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const handleLoginSuccess = (user: User) => {
     setCurrentUserState(user);
@@ -126,6 +173,9 @@ function App() {
     const updated = articles.filter((a) => a.id !== id);
     setArticlesState(updated);
     saveArticles(updated);
+    if (activeArticle?.id === id) {
+      setActiveArticle(null);
+    }
   };
 
   const handleBookmarkToggle = (id: string, e?: MouseEvent) => {
@@ -149,18 +199,188 @@ function App() {
         year: "numeric",
       }),
       text,
+      isSupporter,
     };
     const updated = [newComment, ...comments];
     setCommentsState(updated);
     saveComments(updated);
   };
 
+  // Highlights & Margin Notes
+  const handleSaveHighlight = (
+    article: Article,
+    quote: string,
+    color: HighlightColor,
+    note?: string
+  ): boolean => {
+    if (!isSupporter && highlights.length >= FREE_HIGHLIGHT_LIMIT) {
+      return false;
+    }
+    const today = new Date().toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+    const newHighlight: Highlight = {
+      id: `hl-${Date.now()}`,
+      articleId: article.id,
+      articleTitle: article.title,
+      userId: currentUser?.id || "guest",
+      quote: quote.trim(),
+      note: note?.trim() || undefined,
+      color,
+      createdAt: today,
+      updatedAt: today,
+    };
+    const updated = [newHighlight, ...highlights];
+    setHighlightsState(updated);
+    saveHighlights(updated);
+    return true;
+  };
+
+  const handleUpdateHighlight = (
+    id: string,
+    updates: { note?: string; color?: HighlightColor }
+  ) => {
+    const today = new Date().toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+    const updated = highlights.map((h) =>
+      h.id === id
+        ? {
+            ...h,
+            ...(updates.note !== undefined ? { note: updates.note.trim() || undefined } : {}),
+            ...(updates.color !== undefined ? { color: updates.color } : {}),
+            updatedAt: today,
+          }
+        : h
+    );
+    setHighlightsState(updated);
+    saveHighlights(updated);
+  };
+
+  const handleDeleteHighlight = (id: string) => {
+    const updated = highlights.filter((h) => h.id !== id);
+    setHighlightsState(updated);
+    saveHighlights(updated);
+  };
+
+  // Direct Reader Q&A
+  const handleSubmitQuestion = (questionText: string, articleId?: string) => {
+    const linked = articleId ? articles.find((a) => a.id === articleId) : undefined;
+    const authorId = currentUser?.id || "guest";
+    const newQuestion: Question = {
+      id: `q-${Date.now()}`,
+      authorName: currentUser?.name || "Reader",
+      authorId,
+      articleId: linked?.id,
+      articleTitle: linked?.title,
+      question: questionText.trim(),
+      status: "open",
+      isPublic: true,
+      isPriority: isSupporter,
+      upvotes: 1,
+      upvotedBy: [authorId],
+      createdAt: new Date().toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      }),
+    };
+    const updated = [newQuestion, ...questions];
+    setQuestionsState(updated);
+    saveQuestions(updated);
+  };
+
+  const handleToggleUpvote = (questionId: string) => {
+    const voterId = currentUser?.id || "guest";
+    const updated = questions.map((q) => {
+      if (q.id !== questionId) return q;
+      const already = q.upvotedBy.includes(voterId);
+      return {
+        ...q,
+        upvotes: Math.max(0, q.upvotes + (already ? -1 : 1)),
+        upvotedBy: already
+          ? q.upvotedBy.filter((id) => id !== voterId)
+          : [...q.upvotedBy, voterId],
+      };
+    });
+    setQuestionsState(updated);
+    saveQuestions(updated);
+  };
+
+  const handleAnswerQuestion = (id: string, answer: string, isPublic: boolean) => {
+    const today = new Date().toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+    const updated = questions.map((q) =>
+      q.id === id
+        ? {
+            ...q,
+            answer,
+            isPublic,
+            status: "answered" as const,
+            answeredAt: today,
+          }
+        : q
+    );
+    setQuestionsState(updated);
+    saveQuestions(updated);
+  };
+
+  const handleDeleteQuestion = (id: string) => {
+    const updated = questions.filter((q) => q.id !== id);
+    setQuestionsState(updated);
+    saveQuestions(updated);
+  };
+
+  // Supporter Membership & Voluntary Tips (Local Preview Mode)
+  const handleActivateSupporter = (amount: 1.99 | 2.99) => {
+    if (!currentUser) {
+      setIsAuthModalOpen(true);
+      return;
+    }
+    const updatedUser = updateUserSupporterTier(currentUser, "supporter", amount);
+    setCurrentUserState(updatedUser);
+  };
+
+  const handleCancelSupporter = () => {
+    if (!currentUser) return;
+    const updatedUser = updateUserSupporterTier(currentUser, "free");
+    setCurrentUserState(updatedUser);
+  };
+
+  const handleSendTip = (amount: number, message?: string) => {
+    const newTip: SupportTip = {
+      id: `tip-${Date.now()}`,
+      supporterName: currentUser?.name || "Kind Reader",
+      userId: currentUser?.id,
+      amount,
+      message: message?.trim() || undefined,
+      createdAt: new Date().toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      }),
+    };
+    const updated = [newTip, ...tips];
+    setTipsState(updated);
+    saveTips(updated);
+  };
+
   const handleSelectArticle = (art: Article) => {
     setActiveArticle(art);
+    setIsAuthorMode(false);
+    setIsAdminMode(false);
+    setIsShopOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleFooterNavigate = (target: "all" | "videos" | "saved" | "shop") => {
+  const handleFooterNavigate = (target: FooterTarget) => {
     setActiveArticle(null);
     setIsAdminMode(false);
     setIsAuthorMode(false);
@@ -168,18 +388,15 @@ function App() {
       setIsShopOpen(true);
     } else {
       setIsShopOpen(false);
-      setCategory(target);
+      setActiveView(target);
+      if (target === "journal") setCategory("all");
     }
   };
 
   const liveArticles = articles.filter((art) => art.status === "published" || !art.status);
 
   const filteredArticles = liveArticles.filter((art) => {
-    if (currentCategory === "saved") {
-      if (!bookmarks.includes(art.id)) return false;
-    } else if (currentCategory !== "all" && currentCategory !== "videos") {
-      if (art.category !== currentCategory) return false;
-    }
+    if (currentCategory !== "all" && art.category !== currentCategory) return false;
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -193,7 +410,11 @@ function App() {
     return true;
   });
 
-  const showLeadHero = currentCategory === "all" && !searchQuery.trim() && filteredArticles.length > 0;
+  const showLeadHero =
+    activeView === "journal" &&
+    currentCategory === "all" &&
+    !searchQuery.trim() &&
+    filteredArticles.length > 0;
   const leadArticle = showLeadHero ? filteredArticles[0] : null;
   const gridArticles = showLeadHero ? filteredArticles.slice(1) : filteredArticles;
 
@@ -233,16 +454,8 @@ function App() {
       ) : (
         <>
           <EditorialHeader
-            currentCategory={currentCategory}
-            setCategory={(cat) => {
-              setCategory(cat);
-              setActiveArticle(null);
-              setIsAdminMode(false);
-              setIsAuthorMode(false);
-              setIsShopOpen(false);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            bookmarksCount={bookmarks.length}
+            activeView={activeView}
+            onNavigateView={navigateToView}
             onAdminToggle={() => {
               setIsAdminMode(true);
               setIsAuthorMode(false);
@@ -259,26 +472,27 @@ function App() {
               setIsAdminMode(false);
               setActiveArticle(null);
               setIsShopOpen(false);
-            }}
-            isAuthorMode={isAuthorMode}
-            onNavigateToShop={() => {
-              setIsShopOpen(true);
-              setActiveArticle(null);
-              setIsAdminMode(false);
-              setIsAuthorMode(false);
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
+            isAuthorMode={isAuthorMode}
             isShopMode={isShopOpen}
           />
 
-          {isAuthorMode && currentUser && currentUser.role === "author" ? (
+          {isAuthorMode && currentUser && canOpenWriterDesk ? (
             <main className="flex-grow">
               <AuthorPortal
                 currentUser={currentUser}
                 articles={articles}
+                questions={questions}
+                tips={tips}
                 onSaveArticle={handleAuthorSaveArticle}
                 onDeleteArticle={handleAuthorDeleteArticle}
-                onExit={() => setIsAuthorMode(false)}
+                onAnswerQuestion={handleAnswerQuestion}
+                onDeleteQuestion={handleDeleteQuestion}
+                onExit={() => {
+                  setIsAuthorMode(false);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
               />
             </main>
           ) : activeArticle ? (
@@ -297,9 +511,59 @@ function App() {
                 textSize={textSize}
                 onSetReadingTheme={setReadingTheme}
                 onSetTextSize={setTextSize}
+                highlights={highlights}
+                totalHighlightsCount={highlights.length}
+                isSupporter={isSupporter}
+                onSaveHighlight={(quote, color, note) =>
+                  handleSaveHighlight(activeArticle, quote, color, note)
+                }
+                onUpdateHighlight={handleUpdateHighlight}
+                onDeleteHighlight={handleDeleteHighlight}
+                onNavigateSupport={() => navigateToView("support")}
+                onNavigateNotebook={() => navigateToView("notebook")}
               />
             </main>
-          ) : currentCategory === "videos" ? (
+          ) : activeView === "notebook" ? (
+            <main className="flex-grow">
+              <NotebookView
+                articles={liveArticles}
+                bookmarks={bookmarks}
+                highlights={highlights}
+                isSupporter={isSupporter}
+                onBookmarkToggle={handleBookmarkToggle}
+                onSelectArticle={handleSelectArticle}
+                onUpdateHighlight={handleUpdateHighlight}
+                onDeleteHighlight={handleDeleteHighlight}
+                onNavigateSupport={() => navigateToView("support")}
+                onBrowseJournal={() => navigateToView("journal")}
+              />
+            </main>
+          ) : activeView === "qa" ? (
+            <main className="flex-grow">
+              <QandAView
+                questions={questions}
+                articles={liveArticles}
+                currentUser={currentUser}
+                isSupporter={isSupporter}
+                onSubmitQuestion={handleSubmitQuestion}
+                onToggleUpvote={handleToggleUpvote}
+                onOpenAuth={() => setIsAuthModalOpen(true)}
+                onNavigateSupport={() => navigateToView("support")}
+                onSelectArticle={handleSelectArticle}
+              />
+            </main>
+          ) : activeView === "support" ? (
+            <main className="flex-grow">
+              <SupportView
+                currentUser={currentUser}
+                isSupporter={isSupporter}
+                onActivateSupporter={handleActivateSupporter}
+                onCancelSupporter={handleCancelSupporter}
+                onSendTip={handleSendTip}
+                onOpenAuth={() => setIsAuthModalOpen(true)}
+              />
+            </main>
+          ) : activeView === "videos" ? (
             <main className="flex-grow py-12">
               <VideoBroadcast videos={videos} />
             </main>
@@ -308,7 +572,6 @@ function App() {
               {/* Serene Welcome Masthead (only on home) */}
               {currentCategory === "all" && !searchQuery.trim() && (
                 <section className="relative w-full border-b border-[#E6E0D6] overflow-hidden">
-                  {/* Soft atmospheric looping background video controlled from Admin Desk */}
                   {siteSettings.heroVideoUrl && (
                     <div className="absolute inset-0 pointer-events-none">
                       <video
@@ -334,7 +597,7 @@ function App() {
                       A calmer place for wisdom and clear thinking.
                     </h1>
                     <p className="mt-4 text-base sm:text-lg text-[#5B564F] leading-relaxed max-w-xl mx-auto font-normal">
-                      Thoughtful essays on science, technology, society, and everyday life — written to inform, ground, and inspire.
+                      Independent long-form essays on science, technology, society, and everyday life — always free to read.
                     </p>
                   </div>
                 </section>
@@ -353,41 +616,26 @@ function App() {
 
                 {/* Unified Filter & Search Strip */}
                 <section id="wire-releases-section" className={leadArticle ? "pt-10 border-t border-[#E6E0D6]" : ""}>
-                  {currentCategory === "saved" && (
-                    <div className="mb-8">
-                      <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1C1917]">
-                        Saved Essays
-                      </h1>
-                      <p className="text-sm text-[#635E56] mt-1">
-                        Stories you’ve bookmarked to revisit at your own pace.
-                      </p>
-                    </div>
-                  )}
-
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
                     {/* Category Tabs */}
-                    {currentCategory !== "saved" ? (
-                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                        {CATEGORY_TABS.map((tab) => {
-                          const isActive = currentCategory === tab.value;
-                          return (
-                            <button
-                              key={tab.value}
-                              onClick={() => setCategory(tab.value)}
-                              className={`text-[14px] pb-1 border-b-[1.5px] transition-colors whitespace-nowrap ${
-                                isActive
-                                  ? "border-[#2F5A45] text-[#1C1917] font-medium"
-                                  : "border-transparent text-[#635E56] hover:text-[#1C1917]"
-                              }`}
-                            >
-                              {tab.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div />
-                    )}
+                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+                      {CATEGORY_TABS.map((tab) => {
+                        const isActive = currentCategory === tab.value;
+                        return (
+                          <button
+                            key={tab.value}
+                            onClick={() => setCategory(tab.value)}
+                            className={`text-[14px] pb-1 border-b-[1.5px] transition-colors whitespace-nowrap ${
+                              isActive
+                                ? "border-[#2F5A45] text-[#1C1917] font-medium"
+                                : "border-transparent text-[#635E56] hover:text-[#1C1917]"
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        );
+                      })}
+                    </div>
 
                     {/* Clean Single Search Input */}
                     <div className="relative w-full md:w-64 shrink-0">
@@ -416,12 +664,10 @@ function App() {
                   {gridArticles.length === 0 ? (
                     <div className="text-center py-16 border border-dashed border-[#DFD8CC] rounded-lg bg-white/50">
                       <h3 className="font-serif text-2xl font-semibold text-[#1C1917]">
-                        {currentCategory === "saved" ? "No saved essays yet" : "No essays found"}
+                        No essays found
                       </h3>
                       <p className="text-sm text-[#635E56] mt-2 max-w-md mx-auto">
-                        {currentCategory === "saved"
-                          ? "Tap the bookmark icon on any story to save it here for calm reading later."
-                          : "Try another topic or clear your search to explore all essays."}
+                        Try another topic or clear your search to explore all essays.
                       </p>
                       <button
                         onClick={() => {

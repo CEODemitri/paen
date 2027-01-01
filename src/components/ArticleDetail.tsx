@@ -1,5 +1,6 @@
-import React, { useState, useRef, useEffect } from "react";
-import { Article, Category, Comment, ReadingTheme, TextSize } from "../types";
+import React, { useState, useRef, useEffect, useMemo } from "react";
+import { Article, Category, Comment, Highlight, HighlightColor, ReadingTheme, TextSize } from "../types";
+import { FREE_HIGHLIGHT_LIMIT } from "../lib/db";
 import {
   ArrowLeft,
   Bookmark,
@@ -13,6 +14,10 @@ import {
   Quote,
   Check,
   ChevronDown,
+  Highlighter,
+  StickyNote,
+  Trash2,
+  X,
 } from "lucide-react";
 import CitationExportModal from "./CitationExportModal";
 
@@ -71,6 +76,33 @@ const GLOSSARY_TERMS: Record<string, string> = {
     "Government-issued money whose value rests on shared public trust rather than a physical commodity like gold.",
 };
 
+const HIGHLIGHT_COLORS: Record<
+  HighlightColor,
+  { label: string; lightBg: string; sepiaBg: string; darkBg: string; swatch: string }
+> = {
+  sage: {
+    label: "Sage",
+    lightBg: "bg-[#D9E7DD] text-[#14241B]",
+    sepiaBg: "bg-[#D6E1C8] text-[#242F1E]",
+    darkBg: "bg-[#2F5A45]/60 text-[#F2EFE8]",
+    swatch: "bg-[#8EB39A]",
+  },
+  amber: {
+    label: "Amber",
+    lightBg: "bg-[#F5E7C4] text-[#35260C]",
+    sepiaBg: "bg-[#EBD3A2] text-[#35260C]",
+    darkBg: "bg-[#8A6A2B]/55 text-[#F6F1E6]",
+    swatch: "bg-[#DFBE76]",
+  },
+  stone: {
+    label: "Stone",
+    lightBg: "bg-[#E7E1D6] text-[#1C1917]",
+    sepiaBg: "bg-[#E2D4B8] text-[#2F251A]",
+    darkBg: "bg-white/20 text-[#F2EFE8]",
+    swatch: "bg-[#C7BFB1]",
+  },
+};
+
 function GlossaryTooltip({ term, definition }: { term: string; definition: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -89,7 +121,10 @@ function GlossaryTooltip({ term, definition }: { term: string; definition: strin
       className="relative inline"
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
-      onClick={() => setOpen((prev) => !prev)}
+      onClick={(e) => {
+        e.stopPropagation();
+        setOpen((prev) => !prev);
+      }}
     >
       <span className="cursor-help border-b border-dotted border-current/50 hover:border-[#2F5A45] transition-colors">
         {term}
@@ -107,32 +142,96 @@ function GlossaryTooltip({ term, definition }: { term: string; definition: strin
   );
 }
 
-function renderRichText(text: string) {
-  const keys = Object.keys(GLOSSARY_TERMS).sort((a, b) => b.length - a.length);
-  const regex = new RegExp(`\\b(${keys.join("|")})\\b`, "gi");
-  const parts = text.split(regex);
-  if (parts.length === 1) return renderInlineBold(text);
-
-  return parts.map((part, i) => {
-    if (i % 2 === 1) {
-      const def = GLOSSARY_TERMS[part.toLowerCase()];
-      if (def) return <GlossaryTooltip key={i} term={part} definition={def} />;
-    }
-    return <React.Fragment key={i}>{renderInlineBold(part)}</React.Fragment>;
-  });
-}
-
-function renderInlineBold(text: string) {
+function renderInlineBold(text: string, keyPrefix: string) {
   const chunks = text.split(/(\*\*[^*]+\*\*)/g);
   return chunks.map((chunk, idx) => {
     if (chunk.startsWith("**") && chunk.endsWith("**")) {
       return (
-        <strong key={idx} className="font-semibold">
+        <strong key={`${keyPrefix}-b-${idx}`} className="font-semibold">
           {chunk.slice(2, -2)}
         </strong>
       );
     }
-    return chunk;
+    return <React.Fragment key={`${keyPrefix}-t-${idx}`}>{chunk}</React.Fragment>;
+  });
+}
+
+function renderGlossaryAndBold(text: string, keyPrefix: string) {
+  const keys = Object.keys(GLOSSARY_TERMS).sort((a, b) => b.length - a.length);
+  const regex = new RegExp(`\\b(${keys.join("|")})\\b`, "gi");
+  const parts = text.split(regex);
+  if (parts.length === 1) return renderInlineBold(text, keyPrefix);
+
+  return parts.map((part, i) => {
+    if (i % 2 === 1) {
+      const def = GLOSSARY_TERMS[part.toLowerCase()];
+      if (def) return <GlossaryTooltip key={`${keyPrefix}-g-${i}`} term={part} definition={def} />;
+    }
+    return <React.Fragment key={`${keyPrefix}-p-${i}`}>{renderInlineBold(part, `${keyPrefix}-${i}`)}</React.Fragment>;
+  });
+}
+
+function escapeRegExp(str: string) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function renderWithHighlights(
+  text: string,
+  highlights: Highlight[],
+  readingTheme: ReadingTheme,
+  onSelectHighlight: (h: Highlight) => void,
+  keyPrefix: string
+) {
+  if (!highlights.length || !text) {
+    return renderGlossaryAndBold(text, keyPrefix);
+  }
+
+  // Sort longest quote first to match cleanly
+  const sorted = [...highlights].filter((h) => h.quote.trim().length > 1).sort((a, b) => b.quote.length - a.quote.length);
+  if (!sorted.length) {
+    return renderGlossaryAndBold(text, keyPrefix);
+  }
+
+  const pattern = sorted.map((h) => escapeRegExp(h.quote.trim())).join("|");
+  const regex = new RegExp(`(${pattern})`, "g");
+  const segments = text.split(regex);
+  if (segments.length === 1) {
+    return renderGlossaryAndBold(text, keyPrefix);
+  }
+
+  return segments.map((seg, idx) => {
+    const matched = sorted.find((h) => h.quote.trim() === seg);
+    if (matched) {
+      const colors = HIGHLIGHT_COLORS[matched.color] || HIGHLIGHT_COLORS.sage;
+      const bg =
+        readingTheme === "high-contrast"
+          ? colors.darkBg
+          : readingTheme === "editorial-sepia"
+          ? colors.sepiaBg
+          : colors.lightBg;
+      return (
+        <mark
+          key={`${keyPrefix}-hl-${idx}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectHighlight(matched);
+          }}
+          title={matched.note ? `Note: ${matched.note}` : "Click to add a note or edit highlight"}
+          className={`cursor-pointer rounded-[3px] px-0.5 transition-opacity hover:opacity-85 ${bg}`}
+        >
+          {seg}
+          {matched.note && (
+            <span
+              className="inline-block ml-1 align-super text-[10px] font-sans font-semibold text-[#2F5A45]"
+              aria-label="Has personal note"
+            >
+              *
+            </span>
+          )}
+        </mark>
+      );
+    }
+    return <React.Fragment key={`${keyPrefix}-s-${idx}`}>{renderGlossaryAndBold(seg, `${keyPrefix}-${idx}`)}</React.Fragment>;
   });
 }
 
@@ -147,6 +246,14 @@ interface ArticleDetailProps {
   textSize: TextSize;
   onSetReadingTheme?: (theme: ReadingTheme) => void;
   onSetTextSize?: (size: TextSize) => void;
+  highlights: Highlight[];
+  totalHighlightsCount: number;
+  isSupporter: boolean;
+  onSaveHighlight: (quote: string, color: HighlightColor, note?: string) => boolean;
+  onUpdateHighlight: (id: string, updates: { note?: string; color?: HighlightColor }) => void;
+  onDeleteHighlight: (id: string) => void;
+  onNavigateSupport: () => void;
+  onNavigateNotebook: () => void;
 }
 
 export default function ArticleDetail({
@@ -160,6 +267,14 @@ export default function ArticleDetail({
   textSize: initialSize,
   onSetReadingTheme,
   onSetTextSize,
+  highlights,
+  totalHighlightsCount,
+  isSupporter,
+  onSaveHighlight,
+  onUpdateHighlight,
+  onDeleteHighlight,
+  onNavigateSupport,
+  onNavigateNotebook,
 }: ArticleDetailProps) {
   const [localTheme, setLocalTheme] = useState<ReadingTheme>(initialTheme);
   const [localSize, setLocalSize] = useState<TextSize>(initialSize);
@@ -191,6 +306,33 @@ export default function ArticleDetail({
   const [takeawaysOpen, setTakeawaysOpen] = useState(false);
   const [isCitationOpen, setIsCitationOpen] = useState(false);
   const [readingProgress, setReadingProgress] = useState(0);
+
+  // Highlights & Margin Notes state
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [selectionPopover, setSelectionPopover] = useState<{
+    text: string;
+    top: number;
+    left: number;
+  } | null>(null);
+  const [draftNoteMode, setDraftNoteMode] = useState(false);
+  const [draftNoteText, setDraftNoteText] = useState("");
+  const [draftColor, setDraftColor] = useState<HighlightColor>("sage");
+  const [editingHighlight, setEditingHighlight] = useState<Highlight | null>(null);
+  const [editNoteText, setEditNoteText] = useState("");
+  const [editColor, setEditColor] = useState<HighlightColor>("sage");
+  const [notesPanelOpen, setNotesPanelOpen] = useState(false);
+  const [limitBanner, setLimitBanner] = useState(false);
+  const [savedNotice, setSavedNotice] = useState("");
+
+  const articleHighlights = useMemo(
+    () => highlights.filter((h) => h.articleId === article.id),
+    [highlights, article.id]
+  );
+
+  const showNotice = (msg: string) => {
+    setSavedNotice(msg);
+    setTimeout(() => setSavedNotice(""), 2400);
+  };
 
   useEffect(() => {
     const onScroll = () => {
@@ -244,6 +386,52 @@ export default function ArticleDetail({
     frameId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(frameId);
   }, [driftActive, driftSpeed]);
+
+  const handleTextSelection = () => {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed) return;
+    const selectedText = sel.toString().trim();
+    if (selectedText.length < 4 || selectedText.length > 480) return;
+
+    if (!bodyRef.current || !bodyRef.current.contains(sel.anchorNode)) return;
+
+    const range = sel.getRangeAt(0);
+    const rect = range.getBoundingClientRect();
+    const containerLeft = Math.min(
+      Math.max(rect.left + rect.width / 2, 140),
+      window.innerWidth - 140
+    );
+
+    setSelectionPopover({
+      text: selectedText,
+      top: Math.max(rect.top - 12, 80),
+      left: containerLeft,
+    });
+    setDraftNoteMode(false);
+    setDraftNoteText("");
+    setLimitBanner(false);
+  };
+
+  const handleCommitHighlight = (color: HighlightColor, note?: string) => {
+    if (!selectionPopover) return;
+    const success = onSaveHighlight(selectionPopover.text, color, note?.trim() || undefined);
+    if (!success) {
+      setLimitBanner(true);
+      return;
+    }
+    window.getSelection()?.removeAllRanges();
+    setSelectionPopover(null);
+    setDraftNoteMode(false);
+    setDraftNoteText("");
+    showNotice(note?.trim() ? "Highlight and note saved to Notebook" : "Highlight saved to Notebook");
+  };
+
+  const openEditHighlight = (h: Highlight) => {
+    setEditingHighlight(h);
+    setEditNoteText(h.note || "");
+    setEditColor(h.color);
+    setSelectionPopover(null);
+  };
 
   const handleShare = () => {
     if (navigator.clipboard) {
@@ -315,8 +503,8 @@ export default function ArticleDetail({
       </div>
 
       {/* Calm Sticky Reader Toolbar */}
-      <div className={`sticky top-16 sm:top-16 z-30 border-b backdrop-blur-md ${toolbarBg} ${borderClass}`}>
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 h-12 flex items-center justify-between gap-3">
+      <div className={`sticky top-16 z-30 border-b backdrop-blur-md ${toolbarBg} ${borderClass}`}>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-12 flex items-center justify-between gap-3">
           <button
             id="detail-back-button"
             onClick={onBack}
@@ -326,9 +514,9 @@ export default function ArticleDetail({
             <span>Back</span>
           </button>
 
-          <div className="flex items-center gap-2 sm:gap-3 overflow-x-auto scrollbar-none">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 overflow-x-auto scrollbar-none">
             {/* Text Size */}
-            <div className={`hidden md:flex items-center gap-0.5 pr-3 border-r ${borderClass}`}>
+            <div className={`hidden md:flex items-center gap-0.5 pr-2.5 border-r ${borderClass}`}>
               {(
                 [
                   { id: "sm", label: "S" },
@@ -352,7 +540,7 @@ export default function ArticleDetail({
             </div>
 
             {/* Reading Theme Swatches */}
-            <div className={`hidden sm:flex items-center gap-1.5 pr-3 border-r ${borderClass}`}>
+            <div className={`hidden sm:flex items-center gap-1.5 pr-2.5 border-r ${borderClass}`}>
               {(
                 [
                   { id: "standard", bg: "bg-[#FAF8F4]", title: "Warm Paper" },
@@ -371,6 +559,23 @@ export default function ArticleDetail({
                 />
               ))}
             </div>
+
+            {/* Margin Notes Toggle */}
+            <button
+              id="detail-notes-button"
+              onClick={() => setNotesPanelOpen((prev) => !prev)}
+              title="View your highlights and notes on this essay"
+              className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[12.5px] transition-colors shrink-0 ${
+                notesPanelOpen || articleHighlights.length > 0
+                  ? "text-[#2F5A45] font-medium"
+                  : `${mutedText} hover:text-[#2F5A45]`
+              }`}
+            >
+              <Highlighter className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline tabular-nums">
+                Notes{articleHighlights.length > 0 ? ` (${articleHighlights.length})` : ""}
+              </span>
+            </button>
 
             {/* Breathing Companion */}
             <button
@@ -421,7 +626,7 @@ export default function ArticleDetail({
               className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[12.5px] transition-colors shrink-0 ${mutedText} hover:text-[#2F5A45]`}
             >
               <Quote className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Cite</span>
+              <span className="hidden lg:inline">Cite</span>
             </button>
 
             {/* Share */}
@@ -433,223 +638,566 @@ export default function ArticleDetail({
               }`}
             >
               {copiedShare ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
-              <span className="hidden sm:inline">{copiedShare ? "Copied" : "Share"}</span>
+              <span className="hidden lg:inline">{copiedShare ? "Copied" : "Share"}</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Article Canvas */}
-      <article className="max-w-[700px] mx-auto px-5 pt-12 sm:pt-16">
-        <div className={`text-[13px] mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 ${mutedText}`}>
-          <span className="font-medium text-[#2F5A45]">
-            {CATEGORY_LABELS[article.category] || article.category}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>{article.date}</span>
-          <span aria-hidden="true">·</span>
-          <span>{article.readTime}</span>
+      {/* Inline subtle feedback toast */}
+      {savedNotice && (
+        <div className="fixed top-32 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#1C1917] text-[#FAF8F4] text-xs font-medium shadow-md">
+          {savedNotice}
         </div>
+      )}
 
-        <h1
-          id="article-headline"
-          className="font-serif text-4xl sm:text-5xl font-semibold leading-[1.12] tracking-tight"
-        >
-          {article.title}
-        </h1>
-
-        <p className={`mt-5 text-lg sm:text-xl leading-relaxed font-serif italic ${mutedText}`}>
-          {article.subtitle}
-        </p>
-
-        {/* Simple Byline */}
-        <div className={`flex items-center gap-3.5 py-6 mt-8 border-t border-b ${borderClass}`}>
-          {article.authorImage && (
-            <img
-              src={article.authorImage}
-              alt={article.author}
-              referrerPolicy="no-referrer"
-              className="w-11 h-11 rounded-full object-cover shrink-0 bg-[#EAE4D9]"
-            />
-          )}
-          <div>
-            <div className="font-medium text-[15px]">{article.author}</div>
-            <div className={`text-[13px] leading-snug ${mutedText}`}>{article.authorBio}</div>
+      {/* Article Canvas + Optional Quiet Margin Notes Rail */}
+      <div className="max-w-6xl mx-auto px-5 pt-12 sm:pt-16 grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+        <article className={`${notesPanelOpen ? "lg:col-span-8" : "lg:col-span-8 lg:col-start-3"} max-w-[700px] w-full mx-auto`}>
+          <div className={`text-[13px] mb-5 flex flex-wrap items-center gap-x-2 gap-y-1 ${mutedText}`}>
+            <span className="font-medium text-[#2F5A45]">
+              {CATEGORY_LABELS[article.category] || article.category}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{article.date}</span>
+            <span aria-hidden="true">·</span>
+            <span>{article.readTime}</span>
+            <span aria-hidden="true">·</span>
+            <span>Free to read</span>
           </div>
-        </div>
 
-        {/* Lead Photograph */}
-        <div className="my-10 overflow-hidden rounded-lg bg-[#EAE4D9] aspect-[16/10]">
-          {!imgError && article.imageUrl ? (
-            <img
-              src={article.imageUrl}
-              alt={article.title}
-              referrerPolicy="no-referrer"
-              onError={() => setImgError(true)}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center font-serif italic text-[#635E56]">
-              Huemour
+          <h1
+            id="article-headline"
+            className="font-serif text-4xl sm:text-5xl font-semibold leading-[1.12] tracking-tight"
+          >
+            {article.title}
+          </h1>
+
+          <p className={`mt-5 text-lg sm:text-xl leading-relaxed font-serif italic ${mutedText}`}>
+            {article.subtitle}
+          </p>
+
+          {/* Simple Byline */}
+          <div className={`flex items-center gap-3.5 py-6 mt-8 border-t border-b ${borderClass}`}>
+            {article.authorImage && (
+              <img
+                src={article.authorImage}
+                alt={article.author}
+                referrerPolicy="no-referrer"
+                className="w-11 h-11 rounded-full object-cover shrink-0 bg-[#EAE4D9]"
+              />
+            )}
+            <div>
+              <div className="font-medium text-[15px]">{article.author}</div>
+              <div className={`text-[13px] leading-snug ${mutedText}`}>{article.authorBio}</div>
             </div>
-          )}
-        </div>
-
-        {/* Collapsible Key Takeaways */}
-        <div className={`my-9 rounded-md border ${borderClass} ${surfaceBg}`}>
-          <button
-            onClick={() => setTakeawaysOpen((prev) => !prev)}
-            className="w-full px-5 py-3.5 flex items-center justify-between text-left text-[13.5px] font-medium"
-          >
-            <span>Key takeaways from this essay</span>
-            <ChevronDown
-              className={`w-4 h-4 transition-transform ${mutedText} ${takeawaysOpen ? "rotate-180" : ""}`}
-            />
-          </button>
-          {takeawaysOpen && (
-            <ul className={`px-5 pb-4 space-y-2.5 text-[14.5px] leading-relaxed border-t pt-4 ${borderClass} ${mutedText}`}>
-              {takeaways.map((point, idx) => (
-                <li key={idx} className="flex gap-2.5">
-                  <span className="text-[#2F5A45] font-medium shrink-0">·</span>
-                  <span>{point}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        {/* Essay Prose */}
-        <div id="article-body-content" className={`mt-10 font-serif ${fontSizes[textSize]}`}>
-          {firstPara && (
-            <p className="mb-7">
-              <span className="float-left font-serif text-6xl font-semibold leading-[0.82] mr-3 mt-1.5 text-[#2F5A45]">
-                {dropCapLetter}
-              </span>
-              {renderRichText(dropCapRest)}
-            </p>
-          )}
-
-          {remainingParas.map((para, idx) => {
-            if (para.startsWith("###")) {
-              return (
-                <h3
-                  key={idx}
-                  className="font-serif text-2xl sm:text-[1.75rem] font-semibold mt-11 mb-4 leading-snug"
-                >
-                  {para.replace(/^###\s*/, "").trim()}
-                </h3>
-              );
-            }
-
-            // Simple numbered list block support
-            if (/^\d+\.\s/.test(para)) {
-              const lines = para.split("\n").filter(Boolean);
-              return (
-                <ol key={idx} className="my-7 space-y-3 pl-5 list-decimal">
-                  {lines.map((line, lIdx) => (
-                    <li key={lIdx} className="pl-1">
-                      {renderRichText(line.replace(/^\d+\.\s*/, ""))}
-                    </li>
-                  ))}
-                </ol>
-              );
-            }
-
-            return (
-              <p key={idx} className="mb-7">
-                {renderRichText(para)}
-              </p>
-            );
-          })}
-        </div>
-
-        {/* Recommend & Sources */}
-        <div className={`mt-14 pt-8 border-t ${borderClass} flex flex-wrap items-center justify-between gap-4`}>
-          <button
-            onClick={() => {
-              setLiked((prev) => !prev);
-              setLikesCount((prev) => (liked ? prev - 1 : prev + 1));
-            }}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-medium transition-colors ${
-              liked
-                ? "bg-[#2F5A45] text-white border-[#2F5A45]"
-                : `${borderClass} hover:border-[#2F5A45] hover:text-[#2F5A45]`
-            }`}
-          >
-            <Heart className={`w-4 h-4 ${liked ? "fill-white" : ""}`} />
-            <span>Appreciate ({likesCount})</span>
-          </button>
-
-          <button
-            onClick={() => setIsCitationOpen(true)}
-            className={`text-sm underline underline-offset-4 hover:text-[#2F5A45] transition-colors ${mutedText}`}
-          >
-            Cite this essay
-          </button>
-        </div>
-
-        {article.sources && article.sources.length > 0 && (
-          <div className={`mt-10 p-6 rounded-md border ${borderClass} ${surfaceBg}`}>
-            <h4 className="font-serif text-lg font-semibold mb-3">Sources & further reading</h4>
-            <ul className={`space-y-2 text-[13.5px] leading-relaxed ${mutedText}`}>
-              {article.sources.map((src, i) => (
-                <li key={i} className="flex gap-2.5">
-                  <span className="text-[#2F5A45] font-medium shrink-0">{i + 1}.</span>
-                  <span>{src}</span>
-                </li>
-              ))}
-            </ul>
           </div>
-        )}
 
-        {/* Reader Reflections */}
-        <section id="editorial-discussion" className={`mt-14 pt-10 border-t ${borderClass}`}>
-          <h3 className="font-serif text-2xl font-semibold mb-6 flex items-center gap-2">
-            <MessageSquare className="w-5 h-5 text-[#2F5A45]" />
-            Reader Reflections ({comments.length})
-          </h3>
-
-          <form onSubmit={handleCommentSubmit} className="mb-10 space-y-3">
-            <textarea
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              placeholder="Share a thoughtful reflection on this essay..."
-              rows={3}
-              className={`w-full p-4 rounded-md border text-sm leading-relaxed focus:outline-none focus:border-[#2F5A45] ${
-                isDark
-                  ? "bg-white/[0.04] border-white/15 text-[#ECE8E0] placeholder-[#8E8A82]"
-                  : "bg-white border-[#DFD8CC] text-[#1C1917] placeholder-[#8E877D]"
-              }`}
-            />
-            <div className="flex justify-end">
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] text-sm font-medium transition-colors"
-              >
-                Post reflection
-              </button>
-            </div>
-          </form>
-
-          <div className="space-y-6">
-            {comments.length === 0 ? (
-              <p className={`text-sm italic font-serif ${mutedText}`}>
-                No reflections yet. Be the first to share a thought.
-              </p>
+          {/* Lead Photograph */}
+          <div className="my-10 overflow-hidden rounded-lg bg-[#EAE4D9] aspect-[16/10]">
+            {!imgError && article.imageUrl ? (
+              <img
+                src={article.imageUrl}
+                alt={article.title}
+                referrerPolicy="no-referrer"
+                onError={() => setImgError(true)}
+                className="w-full h-full object-cover"
+              />
             ) : (
-              comments.map((com) => (
-                <div key={com.id} className={`pb-6 border-b ${borderClass}`}>
-                  <div className="flex items-center justify-between gap-2 mb-1.5">
-                    <span className="font-medium text-[14.5px]">{com.author}</span>
-                    <span className={`text-xs ${mutedText}`}>{com.date}</span>
-                  </div>
-                  <p className={`text-[14.5px] leading-relaxed ${mutedText}`}>{com.text}</p>
-                </div>
-              ))
+              <div className="w-full h-full flex items-center justify-center font-serif italic text-[#635E56]">
+                Huemour
+              </div>
             )}
           </div>
-        </section>
-      </article>
+
+          {/* Collapsible Key Takeaways */}
+          <div className={`my-9 rounded-md border ${borderClass} ${surfaceBg}`}>
+            <button
+              onClick={() => setTakeawaysOpen((prev) => !prev)}
+              className="w-full px-5 py-3.5 flex items-center justify-between text-left text-[13.5px] font-medium"
+            >
+              <span>Key takeaways from this essay</span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${mutedText} ${takeawaysOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+            {takeawaysOpen && (
+              <ul className={`px-5 pb-4 space-y-2.5 text-[14.5px] leading-relaxed border-t pt-4 ${borderClass} ${mutedText}`}>
+                {takeaways.map((point, idx) => (
+                  <li key={idx} className="flex gap-2.5">
+                    <span className="text-[#2F5A45] font-medium shrink-0">·</span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Subtle tip about selecting text to highlight */}
+          <div className={`flex items-center justify-between gap-2 text-xs mb-6 ${mutedText}`}>
+            <span>Select any passage below to highlight it or leave a private note.</span>
+            {!isSupporter && (
+              <span className="tabular-nums shrink-0">
+                {totalHighlightsCount}/{FREE_HIGHLIGHT_LIMIT} free saved
+              </span>
+            )}
+          </div>
+
+          {/* Essay Prose */}
+          <div
+            ref={bodyRef}
+            id="article-body-content"
+            onMouseUp={handleTextSelection}
+            onTouchEnd={() => setTimeout(handleTextSelection, 120)}
+            className={`font-serif ${fontSizes[textSize]}`}
+          >
+            {firstPara && (
+              <p className="mb-7">
+                <span className="float-left font-serif text-6xl font-semibold leading-[0.82] mr-3 mt-1.5 text-[#2F5A45]">
+                  {dropCapLetter}
+                </span>
+                {renderWithHighlights(
+                  dropCapRest,
+                  articleHighlights,
+                  readingTheme,
+                  openEditHighlight,
+                  "p0"
+                )}
+              </p>
+            )}
+
+            {remainingParas.map((para, idx) => {
+              if (para.startsWith("###")) {
+                return (
+                  <h3
+                    key={idx}
+                    className="font-serif text-2xl sm:text-[1.75rem] font-semibold mt-11 mb-4 leading-snug"
+                  >
+                    {para.replace(/^###\s*/, "").trim()}
+                  </h3>
+                );
+              }
+
+              if (/^\d+\.\s/.test(para)) {
+                const lines = para.split("\n").filter(Boolean);
+                return (
+                  <ol key={idx} className="my-7 space-y-3 pl-5 list-decimal">
+                    {lines.map((line, lIdx) => (
+                      <li key={lIdx} className="pl-1">
+                        {renderWithHighlights(
+                          line.replace(/^\d+\.\s*/, ""),
+                          articleHighlights,
+                          readingTheme,
+                          openEditHighlight,
+                          `ol-${idx}-${lIdx}`
+                        )}
+                      </li>
+                    ))}
+                  </ol>
+                );
+              }
+
+              return (
+                <p key={idx} className="mb-7">
+                  {renderWithHighlights(
+                    para,
+                    articleHighlights,
+                    readingTheme,
+                    openEditHighlight,
+                    `p-${idx}`
+                  )}
+                </p>
+              );
+            })}
+          </div>
+
+          {/* Recommend & Sources */}
+          <div className={`mt-14 pt-8 border-t ${borderClass} flex flex-wrap items-center justify-between gap-4`}>
+            <button
+              onClick={() => {
+                setLiked((prev) => !prev);
+                setLikesCount((prev) => (liked ? prev - 1 : prev + 1));
+              }}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-sm font-medium transition-colors ${
+                liked
+                  ? "bg-[#2F5A45] text-white border-[#2F5A45]"
+                  : `${borderClass} hover:border-[#2F5A45] hover:text-[#2F5A45]`
+              }`}
+            >
+              <Heart className={`w-4 h-4 ${liked ? "fill-white" : ""}`} />
+              <span className="tabular-nums">Appreciate ({likesCount})</span>
+            </button>
+
+            <div className="flex items-center gap-5 text-sm">
+              <button
+                onClick={onNavigateNotebook}
+                className={`underline underline-offset-4 hover:text-[#2F5A45] transition-colors ${mutedText}`}
+              >
+                Open Notebook
+              </button>
+              <button
+                onClick={() => setIsCitationOpen(true)}
+                className={`underline underline-offset-4 hover:text-[#2F5A45] transition-colors ${mutedText}`}
+              >
+                Cite this essay
+              </button>
+            </div>
+          </div>
+
+          {article.sources && article.sources.length > 0 && (
+            <div className={`mt-10 p-6 rounded-md border ${borderClass} ${surfaceBg}`}>
+              <h4 className="font-serif text-lg font-semibold mb-3">Sources & further reading</h4>
+              <ul className={`space-y-2 text-[13.5px] leading-relaxed ${mutedText}`}>
+                {article.sources.map((src, i) => (
+                  <li key={i} className="flex gap-2.5">
+                    <span className="text-[#2F5A45] font-medium shrink-0 tabular-nums">{i + 1}.</span>
+                    <span>{src}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Quiet Forever-Free Supporter Invitation */}
+          <div className={`mt-10 p-6 sm:p-7 rounded-lg border ${borderClass} ${surfaceBg} flex flex-col sm:flex-row sm:items-center justify-between gap-4`}>
+            <div className="max-w-md">
+              <h4 className="font-serif text-xl font-semibold">
+                Every essay on Huemour is free forever.
+              </h4>
+              <p className={`text-sm mt-1 leading-relaxed ${mutedText}`}>
+                If this piece brought you clarity, support independent journalism from $1.99/mo (never more than $2.99) to unlock unlimited highlights, Notebook export, and direct Q&A.
+              </p>
+            </div>
+            <button
+              onClick={onNavigateSupport}
+              className="px-5 py-2.5 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] text-sm font-medium transition-colors shrink-0 whitespace-nowrap"
+            >
+              {isSupporter ? "Manage support" : "Support Huemour"}
+            </button>
+          </div>
+
+          {/* Reader Reflections */}
+          <section id="editorial-discussion" className={`mt-14 pt-10 border-t ${borderClass}`}>
+            <h3 className="font-serif text-2xl font-semibold mb-6 flex items-center gap-2">
+              <MessageSquare className="w-5 h-5 text-[#2F5A45]" />
+              Reader Reflections ({comments.length})
+            </h3>
+
+            <form onSubmit={handleCommentSubmit} className="mb-10 space-y-3">
+              <textarea
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                placeholder="Share a thoughtful reflection on this essay..."
+                rows={3}
+                className={`w-full p-4 rounded-md border text-sm leading-relaxed focus:outline-none focus:border-[#2F5A45] ${
+                  isDark
+                    ? "bg-white/[0.04] border-white/15 text-[#ECE8E0] placeholder-[#8E8A82]"
+                    : "bg-white border-[#DFD8CC] text-[#1C1917] placeholder-[#8E877D]"
+                }`}
+              />
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] text-sm font-medium transition-colors"
+                >
+                  Post reflection
+                </button>
+              </div>
+            </form>
+
+            <div className="space-y-6">
+              {comments.length === 0 ? (
+                <p className={`text-sm italic font-serif ${mutedText}`}>
+                  No reflections yet. Be the first to share a thought.
+                </p>
+              ) : (
+                comments.map((com) => (
+                  <div key={com.id} className={`pb-6 border-b ${borderClass}`}>
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-[14.5px]">{com.author}</span>
+                        {com.isSupporter && (
+                          <span className="text-xs text-[#2F5A45] font-medium">· Supporter</span>
+                        )}
+                      </div>
+                      <span className={`text-xs tabular-nums ${mutedText}`}>{com.date}</span>
+                    </div>
+                    <p className={`text-[14.5px] leading-relaxed ${mutedText}`}>{com.text}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+        </article>
+
+        {/* Quiet Margin Notes Sidebar */}
+        {notesPanelOpen && (
+          <aside className={`lg:col-span-4 lg:sticky lg:top-32 rounded-lg border p-5 space-y-4 ${borderClass} ${surfaceBg}`}>
+            <div className="flex items-center justify-between border-b pb-3 border-inherit">
+              <div className="flex items-center gap-2 font-serif text-xl font-semibold">
+                <StickyNote className="w-4 h-4 text-[#2F5A45]" />
+                <span>Your margin notes</span>
+              </div>
+              <button
+                onClick={() => setNotesPanelOpen(false)}
+                className={`${mutedText} hover:text-[#2F5A45] p-1`}
+                aria-label="Close margin notes"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {articleHighlights.length === 0 ? (
+              <p className={`text-sm leading-relaxed ${mutedText}`}>
+                Highlight any passage in the essay to keep quotes and private thoughts right here in your margin.
+              </p>
+            ) : (
+              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-1">
+                {articleHighlights.map((h) => {
+                  const swatch = HIGHLIGHT_COLORS[h.color] || HIGHLIGHT_COLORS.sage;
+                  return (
+                    <div
+                      key={h.id}
+                      onClick={() => openEditHighlight(h)}
+                      className={`p-3.5 rounded-md border cursor-pointer transition-colors hover:border-[#2F5A45]/50 ${borderClass} ${
+                        isDark ? "bg-white/[0.03]" : "bg-white"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#635E56]">
+                          <span className={`w-2.5 h-2.5 rounded-full ${swatch.swatch}`} />
+                          {swatch.label}
+                        </span>
+                        <span className={`text-[11px] tabular-nums ${mutedText}`}>{h.createdAt}</span>
+                      </div>
+                      <blockquote className="font-serif italic text-[14.5px] leading-relaxed line-clamp-4">
+                        “{h.quote}”
+                      </blockquote>
+                      {h.note && (
+                        <p className={`mt-2 pt-2 border-t text-xs leading-relaxed ${borderClass} ${mutedText}`}>
+                          {h.note}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <button
+              onClick={onNavigateNotebook}
+              className="w-full py-2 text-center text-xs font-medium text-[#2F5A45] hover:underline border-t pt-3 border-inherit"
+            >
+              View full Notebook across all essays →
+            </button>
+          </aside>
+        )}
+      </div>
+
+      {/* Floating Selection Popover */}
+      {selectionPopover && (
+        <div
+          style={{
+            position: "fixed",
+            top: `${selectionPopover.top}px`,
+            left: `${selectionPopover.left}px`,
+            transform: "translate(-50%, -100%)",
+          }}
+          className="z-50 bg-white text-[#1C1917] border border-[#E6E0D6] rounded-lg shadow-xl p-2.5 min-w-[240px] max-w-xs"
+        >
+          {limitBanner ? (
+            <div className="space-y-2 text-xs p-1">
+              <p className="font-medium text-[#1C1917]">
+                You’ve used all {FREE_HIGHLIGHT_LIMIT} free highlights.
+              </p>
+              <p className="text-[#635E56] leading-relaxed">
+                Supporters ($1.99 or $2.99/mo) unlock unlimited highlights, margin notes, and Notebook export.
+              </p>
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  onClick={() => {
+                    setSelectionPopover(null);
+                    setLimitBanner(false);
+                  }}
+                  className="text-[#635E56] hover:text-[#1C1917]"
+                >
+                  Close
+                </button>
+                <button
+                  onClick={() => {
+                    setSelectionPopover(null);
+                    setLimitBanner(false);
+                    onNavigateSupport();
+                  }}
+                  className="px-3 py-1 rounded-full bg-[#2F5A45] text-white font-medium"
+                >
+                  See Supporter tier
+                </button>
+              </div>
+            </div>
+          ) : !draftNoteMode ? (
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 pr-2 border-r border-[#EEE8DE]">
+                {(["sage", "amber", "stone"] as HighlightColor[]).map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => handleCommitHighlight(c)}
+                    title={`Highlight in ${HIGHLIGHT_COLORS[c].label}`}
+                    aria-label={`Highlight in ${HIGHLIGHT_COLORS[c].label}`}
+                    className={`w-6 h-6 rounded-full ${HIGHLIGHT_COLORS[c].swatch} border border-black/10 hover:scale-110 transition-transform`}
+                  />
+                ))}
+              </div>
+              <button
+                onClick={() => setDraftNoteMode(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1917] hover:text-[#2F5A45] px-1.5 py-1"
+              >
+                <StickyNote className="w-3.5 h-3.5 text-[#2F5A45]" />
+                Add note
+              </button>
+              <button
+                onClick={() => setSelectionPopover(null)}
+                className="text-[#8A8378] hover:text-[#1C1917] p-1 ml-auto"
+                aria-label="Cancel"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5 p-0.5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5">
+                  {(["sage", "amber", "stone"] as HighlightColor[]).map((c) => (
+                    <button
+                      key={c}
+                      onClick={() => setDraftColor(c)}
+                      className={`w-4 h-4 rounded-full ${HIGHLIGHT_COLORS[c].swatch} ${
+                        draftColor === c ? "ring-2 ring-[#2F5A45] ring-offset-1" : ""
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  onClick={() => setSelectionPopover(null)}
+                  className="text-[#8A8378] hover:text-[#1C1917]"
+                  aria-label="Close"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <textarea
+                autoFocus
+                rows={3}
+                value={draftNoteText}
+                onChange={(e) => setDraftNoteText(e.target.value)}
+                placeholder="Write a private thought about this passage..."
+                className="w-full p-2 rounded border border-[#DFD8CC] text-xs text-[#1C1917] focus:outline-none focus:border-[#2F5A45]"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  onClick={() => setDraftNoteMode(false)}
+                  className="text-xs text-[#635E56] hover:text-[#1C1917] px-2 py-1"
+                >
+                  Back
+                </button>
+                <button
+                  onClick={() => handleCommitHighlight(draftColor, draftNoteText)}
+                  className="px-3 py-1 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-white text-xs font-medium"
+                >
+                  Save
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Edit Existing Highlight / Note Modal */}
+      {editingHighlight && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm">
+          <div className="bg-[#FAF8F4] text-[#1C1917] border border-[#E6E0D6] rounded-lg max-w-md w-full p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-[#E6E0D6] pb-3">
+              <h4 className="font-serif text-xl font-semibold">Edit highlight & note</h4>
+              <button
+                onClick={() => setEditingHighlight(null)}
+                className="text-[#635E56] hover:text-[#1C1917] p-1"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <blockquote className="font-serif italic text-[15px] leading-relaxed p-3 rounded bg-[#F3EFE7] text-[#3C3833]">
+              “{editingHighlight.quote}”
+            </blockquote>
+
+            <div className="flex items-center gap-2 text-xs text-[#635E56]">
+              <span>Tint:</span>
+              {(["sage", "amber", "stone"] as HighlightColor[]).map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setEditColor(c)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs ${
+                    editColor === c
+                      ? "border-[#2F5A45] bg-white text-[#1C1917] font-medium"
+                      : "border-[#E6E0D6] text-[#635E56]"
+                  }`}
+                >
+                  <span className={`w-2.5 h-2.5 rounded-full ${HIGHLIGHT_COLORS[c].swatch}`} />
+                  {HIGHLIGHT_COLORS[c].label}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-[#635E56] mb-1">
+                Personal note
+              </label>
+              <textarea
+                rows={4}
+                value={editNoteText}
+                onChange={(e) => setEditNoteText(e.target.value)}
+                placeholder="Add a reflection, question, or reminder..."
+                className="w-full p-3 rounded-md bg-white border border-[#DFD8CC] text-sm text-[#1C1917] focus:outline-none focus:border-[#2F5A45]"
+              />
+            </div>
+
+            <div className="flex items-center justify-between pt-2">
+              <button
+                onClick={() => {
+                  onDeleteHighlight(editingHighlight.id);
+                  setEditingHighlight(null);
+                  showNotice("Highlight removed");
+                }}
+                className="inline-flex items-center gap-1.5 text-xs text-[#9A3412] hover:underline"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Remove
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setEditingHighlight(null)}
+                  className="px-3.5 py-1.5 rounded-full border border-[#DFD8CC] text-xs font-medium text-[#635E56]"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    onUpdateHighlight(editingHighlight.id, {
+                      note: editNoteText.trim() || undefined,
+                      color: editColor,
+                    });
+                    setEditingHighlight(null);
+                    showNotice("Note updated");
+                  }}
+                  className="px-4 py-1.5 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-white text-xs font-medium"
+                >
+                  Save changes
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Floating Gentle Breathing Companion */}
       {rhythmActive && (

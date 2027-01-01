@@ -1,4 +1,4 @@
-import { Article, Video, Comment, User, ShopItem, ShopEvent, CartItem } from "../types";
+import { Article, Video, Comment, User, ShopItem, ShopEvent, CartItem, Highlight, Question, SupportTip } from "../types";
 import { INITIAL_ARTICLES, INITIAL_VIDEOS } from "../data/initialData";
 import { INITIAL_SHOP_ITEMS, INITIAL_SHOP_EVENTS } from "../data/shopData";
 import { db, handleFirestoreError, OperationType } from "./firebase";
@@ -536,3 +536,157 @@ export function saveCart(cart: CartItem[]) {
   localStorage.setItem(CART_KEY, JSON.stringify(cart));
   emitDataSync("cart");
 }
+
+// ----------------------------------------------------
+// Reader Highlights & Margin Notes (Local-First)
+// ----------------------------------------------------
+const HIGHLIGHTS_KEY = "huemour_highlights_v1";
+export const FREE_HIGHLIGHT_LIMIT = 5;
+
+export function loadHighlights(): Highlight[] {
+  const data = localStorage.getItem(HIGHLIGHTS_KEY);
+  if (!data) return [];
+  try {
+    const parsed = JSON.parse(data);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHighlights(highlights: Highlight[]) {
+  localStorage.setItem(HIGHLIGHTS_KEY, JSON.stringify(highlights));
+  emitDataSync("highlights");
+}
+
+// ----------------------------------------------------
+// Direct Journalist Q&A (Local-First)
+// ----------------------------------------------------
+const QUESTIONS_KEY = "huemour_questions_v1";
+
+const INITIAL_QUESTIONS: Question[] = [
+  {
+    id: "q-1",
+    authorName: "Eleanor Wright",
+    authorId: "usr-reader-1",
+    articleId: "art-finance-1",
+    articleTitle: "The Illusion of Capital: Why Money Isn't Real and the Absolute Primacy of Time and the Present Moment",
+    question: "How do you personally keep your focus grounded in everyday life when modern media constantly pushes urgency and comparison?",
+    answer:
+      "I treat attention like a finite budget. I read long-form work in quiet mornings, leave phones outside the room when writing, and ask a single test before giving anything my energy: will this matter next season? Most noise fails that test immediately.",
+    answeredAt: "October 2, 2026",
+    status: "answered",
+    isPublic: true,
+    upvotes: 14,
+    upvotedBy: [],
+    createdAt: "September 28, 2026",
+  },
+  {
+    id: "q-2",
+    authorName: "Marcus Vance",
+    authorId: "usr-reader-2",
+    articleId: "art-tech-1",
+    articleTitle: "Engineered for Humanity: Designing Autonomous Systems and Open Hardware to Solve Fundamental Human Needs",
+    question: "What open-hardware project gives you the most practical hope for small communities right now?",
+    answer:
+      "Low-cost solar micro-grids paired with community-repairable water sensors. When neighbors can understand, maintain, and share the blueprints for their own essentials, technology quietly restores dignity instead of creating dependence.",
+    answeredAt: "October 5, 2026",
+    status: "answered",
+    isPublic: true,
+    upvotes: 9,
+    upvotedBy: [],
+    createdAt: "October 3, 2026",
+  },
+  {
+    id: "q-3",
+    authorName: "Clara Chen",
+    authorId: "usr-reader-3",
+    articleId: "art-science-1",
+    articleTitle: "Organic Resonance: Recovering Forgotten Principles of Ancient Bio-Energetics and Sacred Material Science",
+    question: "Are you planning a follow-up essay on how natural building materials affect indoor acoustics and rest?",
+    status: "open",
+    isPublic: true,
+    isPriority: true,
+    upvotes: 7,
+    upvotedBy: [],
+    createdAt: "October 8, 2026",
+  },
+];
+
+export function loadQuestions(): Question[] {
+  const data = localStorage.getItem(QUESTIONS_KEY);
+  if (!data) {
+    localStorage.setItem(QUESTIONS_KEY, JSON.stringify(INITIAL_QUESTIONS));
+    return INITIAL_QUESTIONS;
+  }
+  try {
+    const parsed = JSON.parse(data);
+    return Array.isArray(parsed) ? parsed : INITIAL_QUESTIONS;
+  } catch {
+    return INITIAL_QUESTIONS;
+  }
+}
+
+export function saveQuestions(questions: Question[]) {
+  localStorage.setItem(QUESTIONS_KEY, JSON.stringify(questions));
+  emitDataSync("questions");
+}
+
+// ----------------------------------------------------
+// Supporter Tips & Voluntary Backing (Local-First Preview)
+// ----------------------------------------------------
+const TIPS_KEY = "huemour_tips_v1";
+
+export function loadTips(): SupportTip[] {
+  const data = localStorage.getItem(TIPS_KEY);
+  if (!data) return [];
+  try {
+    const parsed = JSON.parse(data);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveTips(tips: SupportTip[]) {
+  localStorage.setItem(TIPS_KEY, JSON.stringify(tips));
+  emitDataSync("tips");
+}
+
+export function isUserSupporter(user: User | null): boolean {
+  if (!user) return false;
+  if (user.role === "admin" || user.role === "author") return true;
+  return user.supporterTier === "supporter";
+}
+
+export function updateUserSupporterTier(
+  user: User,
+  tier: "free" | "supporter",
+  amount?: 1.99 | 2.99
+): User {
+  const updated: User = {
+    ...user,
+    supporterTier: tier,
+    supporterAmount: tier === "supporter" ? amount ?? 2.99 : undefined,
+    supporterSince:
+      tier === "supporter"
+        ? user.supporterSince ||
+          new Date().toLocaleDateString("en-US", {
+            month: "long",
+            day: "numeric",
+            year: "numeric",
+          })
+        : undefined,
+  };
+
+  const users = loadUsers();
+  const exists = users.some((u) => u.id === user.id);
+  const nextUsers = exists
+    ? users.map((u) => (u.id === user.id ? updated : u))
+    : [...users, updated];
+
+  saveUsers(nextUsers);
+  saveCurrentUser(updated);
+  return updated;
+}
+

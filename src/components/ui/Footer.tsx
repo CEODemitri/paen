@@ -1,7 +1,9 @@
 import React, { useState } from "react";
 
+export type FooterTarget = "journal" | "notebook" | "qa" | "support" | "videos" | "shop";
+
 interface FooterProps {
-  onNavigate?: (target: "all" | "videos" | "saved" | "shop") => void;
+  onNavigate?: (target: FooterTarget) => void;
 }
 
 export default function Footer({ onNavigate }: FooterProps) {
@@ -16,7 +18,7 @@ export default function Footer({ onNavigate }: FooterProps) {
     setTimeout(() => setSubscribed(false), 5000);
   };
 
-  const handleLink = (target: "all" | "videos" | "saved" | "shop") => {
+  const handleLink = (target: FooterTarget) => {
     if (onNavigate) {
       onNavigate(target);
     } else if (target === "shop") {
@@ -24,6 +26,15 @@ export default function Footer({ onNavigate }: FooterProps) {
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
+
+  const links: { label: string; target: FooterTarget }[] = [
+    { label: "Journal", target: "journal" },
+    { label: "Notebook", target: "notebook" },
+    { label: "Q&A", target: "qa" },
+    { label: "Support", target: "support" },
+    { label: "Short Films", target: "videos" },
+    { label: "Books & Gatherings", target: "shop" },
+  ];
 
   return (
     <footer
@@ -34,13 +45,13 @@ export default function Footer({ onNavigate }: FooterProps) {
         {/* Brand */}
         <div className="md:col-span-4 space-y-3">
           <button
-            onClick={() => handleLink("all")}
+            onClick={() => handleLink("journal")}
             className="font-serif text-2xl font-semibold text-[#1C1917] tracking-tight"
           >
             Huemour
           </button>
           <p className="text-sm text-[#635E56] leading-relaxed max-w-xs">
-            Independent journalism sharing wisdom, clear thinking, and grounded knowledge for a calmer, wiser life.
+            Independent journalism sharing wisdom, clear thinking, and grounded knowledge — free for every reader.
           </p>
         </div>
 
@@ -78,30 +89,15 @@ export default function Footer({ onNavigate }: FooterProps) {
         {/* Simple Links */}
         <div className="md:col-span-3 flex flex-col gap-2.5 text-sm">
           <span className="font-medium text-[#1C1917] mb-1">Explore</span>
-          <button
-            onClick={() => handleLink("all")}
-            className="text-left text-[#635E56] hover:text-[#2F5A45] transition-colors w-fit"
-          >
-            Journal
-          </button>
-          <button
-            onClick={() => handleLink("videos")}
-            className="text-left text-[#635E56] hover:text-[#2F5A45] transition-colors w-fit"
-          >
-            Short Films
-          </button>
-          <button
-            onClick={() => handleLink("saved")}
-            className="text-left text-[#635E56] hover:text-[#2F5A45] transition-colors w-fit"
-          >
-            Saved Essays
-          </button>
-          <button
-            onClick={() => handleLink("shop")}
-            className="text-left text-[#635E56] hover:text-[#2F5A45] transition-colors w-fit"
-          >
-            Books & Gatherings
-          </button>
+          {links.map((link) => (
+            <button
+              key={link.target}
+              onClick={() => handleLink(link.target)}
+              className="text-left text-[#635E56] hover:text-[#2F5A45] transition-colors w-fit"
+            >
+              {link.label}
+            </button>
+          ))}
         </div>
       </div>
 

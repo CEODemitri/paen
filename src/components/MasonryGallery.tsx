@@ -40,7 +40,7 @@ const DECOR_TILES: Record<string, DecorativeTile> = {
     id: "decor-owl",
     label: "Owl silhouette print",
     spanClass: "col-span-1 row-span-1",
-    bgClass: "bg-[#EFEAE0]",
+    bgClass: "bg-[#EFEAE0] dark:bg-[#131F33]",
     imageSrc: silhouetteOwl,
     imageClass: "scale-[1.08]",
   },
@@ -49,7 +49,7 @@ const DECOR_TILES: Record<string, DecorativeTile> = {
     id: "decor-geo-1",
     label: "Balanced circle geometric study",
     spanClass: "col-span-1 row-span-1",
-    bgClass: "bg-[#EAE4D8]",
+    bgClass: "bg-[#EAE4D8] dark:bg-[#142238]",
     geoVariant: "split-circle",
   },
   fox: {
@@ -57,7 +57,7 @@ const DECOR_TILES: Record<string, DecorativeTile> = {
     id: "decor-fox",
     label: "Fox silhouette print",
     spanClass: "col-span-1 row-span-1",
-    bgClass: "bg-[#F3EEE5]",
+    bgClass: "bg-[#F3EEE5] dark:bg-[#121D30]",
     imageSrc: silhouetteFox,
     imageClass: "scale-[1.22]",
   },
@@ -66,7 +66,7 @@ const DECOR_TILES: Record<string, DecorativeTile> = {
     id: "decor-geo-2",
     label: "Equilibrium arches geometric study",
     spanClass: "col-span-1 row-span-1",
-    bgClass: "bg-[#E7E0D3]",
+    bgClass: "bg-[#E7E0D3] dark:bg-[#15233A]",
     geoVariant: "arches",
   },
   heron: {
@@ -74,7 +74,7 @@ const DECOR_TILES: Record<string, DecorativeTile> = {
     id: "decor-heron",
     label: "Heron silhouette print",
     spanClass: "col-span-1 row-span-2",
-    bgClass: "bg-[#ECE7DC]",
+    bgClass: "bg-[#ECE7DC] dark:bg-[#111D30]",
     imageSrc: silhouetteHeron,
     imageClass: "scale-[1.06]",
   },
@@ -83,7 +83,7 @@ const DECOR_TILES: Record<string, DecorativeTile> = {
     id: "decor-geo-3",
     label: "Stacked stones geometric study",
     spanClass: "col-span-1 row-span-1",
-    bgClass: "bg-[#F1ECE2]",
+    bgClass: "bg-[#F1ECE2] dark:bg-[#142238]",
     geoVariant: "stones",
   },
   stag: {
@@ -91,7 +91,7 @@ const DECOR_TILES: Record<string, DecorativeTile> = {
     id: "decor-stag",
     label: "Stag silhouette print",
     spanClass: "col-span-1 row-span-1",
-    bgClass: "bg-[#EFEAE0]",
+    bgClass: "bg-[#EFEAE0] dark:bg-[#131F33]",
     imageSrc: silhouetteStag,
     imageClass: "scale-[1.24]",
   },
@@ -102,16 +102,16 @@ function GeometricArtwork({ variant }: { variant: "split-circle" | "arches" | "s
     return (
       <svg
         viewBox="0 0 240 240"
-        className="w-full h-full"
+        className="w-full h-full dark:opacity-90"
         role="img"
         aria-hidden="true"
       >
-        <circle cx="120" cy="112" r="58" fill="#2F5A45" opacity="0.88" />
-        <rect x="62" y="112" width="116" height="58" fill="#EAE4D8" />
-        <line x1="48" y1="112" x2="192" y2="112" stroke="#1C1917" strokeWidth="1.5" />
-        <line x1="120" y1="36" x2="120" y2="204" stroke="#1C1917" strokeWidth="1.2" opacity="0.7" />
-        <circle cx="120" cy="146" r="22" fill="#1C1917" />
-        <circle cx="120" cy="112" r="4" fill="#FAF8F4" />
+        <circle cx="120" cy="112" r="58" className="fill-[#2F5A45] dark:fill-[#6B97D9]" opacity="0.88" />
+        <rect x="62" y="112" width="116" height="58" className="fill-[#EAE4D8] dark:fill-[#142238]" />
+        <line x1="48" y1="112" x2="192" y2="112" className="stroke-[#1C1917] dark:stroke-[#E2EBF8]" strokeWidth="1.5" />
+        <line x1="120" y1="36" x2="120" y2="204" className="stroke-[#1C1917] dark:stroke-[#E2EBF8]" strokeWidth="1.2" opacity="0.7" />
+        <circle cx="120" cy="146" r="22" className="fill-[#1C1917] dark:fill-[#DCE7F7]" />
+        <circle cx="120" cy="112" r="4" className="fill-[#FAF8F4] dark:fill-[#0C1422]" />
       </svg>
     );
   }
@@ -120,27 +120,27 @@ function GeometricArtwork({ variant }: { variant: "split-circle" | "arches" | "s
     return (
       <svg
         viewBox="0 0 240 240"
-        className="w-full h-full"
+        className="w-full h-full dark:opacity-90"
         role="img"
         aria-hidden="true"
       >
         <path
           d="M 52 192 L 52 116 A 68 68 0 0 1 188 116 L 188 192 Z"
           fill="none"
-          stroke="#1C1917"
+          className="stroke-[#1C1917] dark:stroke-[#CBD8EC]"
           strokeWidth="1.5"
         />
         <path
           d="M 76 192 L 76 126 A 44 44 0 0 1 164 126 L 164 192 Z"
-          fill="#2F5A45"
-          opacity="0.16"
+          className="fill-[#2F5A45] dark:fill-[#8CB5F0]"
+          opacity="0.18"
         />
         <path
           d="M 96 192 L 96 138 A 24 24 0 0 1 144 138 L 144 192 Z"
-          fill="#1C1917"
+          className="fill-[#1C1917] dark:fill-[#E2EBF8]"
         />
-        <circle cx="120" cy="64" r="14" fill="#9A5B2F" opacity="0.8" />
-        <line x1="36" y1="192" x2="204" y2="192" stroke="#1C1917" strokeWidth="1.2" opacity="0.55" />
+        <circle cx="120" cy="64" r="14" className="fill-[#9A5B2F] dark:fill-[#DCE7F7]" opacity="0.85" />
+        <line x1="36" y1="192" x2="204" y2="192" className="stroke-[#1C1917] dark:stroke-[#CBD8EC]" strokeWidth="1.2" opacity="0.55" />
       </svg>
     );
   }
@@ -148,15 +148,15 @@ function GeometricArtwork({ variant }: { variant: "split-circle" | "arches" | "s
   return (
     <svg
       viewBox="0 0 240 240"
-      className="w-full h-full"
+      className="w-full h-full dark:opacity-90"
       role="img"
       aria-hidden="true"
     >
-      <ellipse cx="120" cy="166" rx="64" ry="20" fill="#1C1917" />
-      <ellipse cx="120" cy="126" rx="44" ry="15" fill="#7D7568" opacity="0.85" />
-      <ellipse cx="120" cy="92" rx="28" ry="12" fill="#2F5A45" />
-      <circle cx="120" cy="64" r="9" fill="#9A5B2F" opacity="0.85" />
-      <line x1="120" y1="36" x2="120" y2="204" stroke="#1C1917" strokeWidth="0.75" opacity="0.2" />
+      <ellipse cx="120" cy="166" rx="64" ry="20" className="fill-[#1C1917] dark:fill-[#DCE7F7]" />
+      <ellipse cx="120" cy="126" rx="44" ry="15" className="fill-[#7D7568] dark:fill-[#6B82A8]" opacity="0.85" />
+      <ellipse cx="120" cy="92" rx="28" ry="12" className="fill-[#2F5A45] dark:fill-[#8CB5F0]" />
+      <circle cx="120" cy="64" r="9" className="fill-[#9A5B2F] dark:fill-[#EDF2F8]" opacity="0.88" />
+      <line x1="120" y1="36" x2="120" y2="204" className="stroke-[#1C1917] dark:stroke-[#CBD8EC]" strokeWidth="0.75" opacity="0.22" />
     </svg>
   );
 }
@@ -354,7 +354,7 @@ export default function MasonryGallery({
               <div
                 key={tile.id}
                 aria-hidden="true"
-                className={`${tile.spanClass} ${tile.bgClass} rounded-xl overflow-hidden select-none flex items-center justify-center p-4 sm:p-5 transition-[opacity,filter,transform] duration-700 ease-out border border-[#E4DDD0]/70 ${
+                className={`${tile.spanClass} ${tile.bgClass} rounded-xl overflow-hidden select-none flex items-center justify-center p-4 sm:p-5 transition-[opacity,filter,transform,background-color,border-color] duration-700 ease-out border border-[#E4DDD0]/70 dark:border-[#22324A] ${
                   isAnyFocused ? "opacity-[0.06] blur-[2px] scale-[0.98]" : "opacity-100"
                 }`}
               >
@@ -363,7 +363,7 @@ export default function MasonryGallery({
                     src={tile.imageSrc}
                     alt={tile.label}
                     draggable={false}
-                    className={`w-full h-full object-contain mix-blend-multiply contrast-[1.15] brightness-[1.06] pointer-events-none ${
+                    className={`w-full h-full object-contain mix-blend-multiply contrast-[1.15] brightness-[1.06] dark:invert dark:mix-blend-screen dark:opacity-90 pointer-events-none ${
                       tile.imageClass || ""
                     }`}
                   />
@@ -491,9 +491,9 @@ export default function MasonryGallery({
                   isThisRevealed || isThisDissolving
                     ? "from-[#141210]/90 via-[#141210]/55 to-[#141210]/20 opacity-100"
                     : isLead
-                    ? "from-[#141210]/78 via-[#141210]/22 to-transparent opacity-100"
+                    ? "from-[#141210]/80 via-[#141210]/20 to-transparent opacity-100"
                     : isThisArming
-                    ? "from-[#141210]/72 via-[#141210]/18 to-transparent opacity-100"
+                    ? "from-[#141210]/70 via-[#141210]/20 to-transparent opacity-100"
                     : "from-[#141210]/45 via-transparent to-transparent opacity-0 sm:group-hover:opacity-100"
                 }`}
               />
@@ -589,10 +589,10 @@ export default function MasonryGallery({
       {stage === "dissolving" && focusedArticle && (
         <div
           aria-live="polite"
-          className="fixed inset-0 z-50 bg-[#FAF8F4] flex flex-col items-center justify-center p-6 sm:p-10 transition-opacity duration-700 animate-[fadeIn_450ms_ease-out]"
+          className="fixed inset-0 z-50 bg-[#FAF8F4] dark:bg-[#0C1422] flex flex-col items-center justify-center p-6 sm:p-10 transition-opacity duration-700 animate-[fadeIn_450ms_ease-out]"
         >
           <div className="w-full max-w-3xl space-y-6 text-center">
-            <div className="w-full aspect-[16/9] rounded-xl overflow-hidden bg-[#EAE4D9] shadow-lg shadow-[#1C1917]/10">
+            <div className="w-full aspect-[16/9] rounded-xl overflow-hidden bg-[#EAE4D9] dark:bg-[#131F32] shadow-lg shadow-[#1C1917]/10">
               {!imgErrors[focusedArticle.id] && focusedArticle.imageUrl ? (
                 <img
                   src={focusedArticle.imageUrl}
@@ -601,20 +601,20 @@ export default function MasonryGallery({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-[#5B564F] font-serif text-xl italic">
+                <div className="w-full h-full flex items-center justify-center text-[#5B564F] dark:text-[#A4B4CB] font-serif text-xl italic">
                   Huemour
                 </div>
               )}
             </div>
             <div className="space-y-2 max-w-2xl mx-auto">
-              <p className="text-[12.5px] text-[#2F5A45] font-medium tabular-nums">
+              <p className="text-[12.5px] text-[#2F5A45] dark:text-[#8CB5F0] font-medium tabular-nums">
                 {CATEGORY_LABELS[focusedArticle.category] || focusedArticle.category}
-                <span className="mx-2 text-[#B8B0A2]">·</span>
+                <span className="mx-2 text-[#B8B0A2] dark:text-[#4C6282]">·</span>
                 {focusedArticle.author}
-                <span className="mx-2 text-[#B8B0A2]">·</span>
+                <span className="mx-2 text-[#B8B0A2] dark:text-[#4C6282]">·</span>
                 {focusedArticle.readTime}
               </p>
-              <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1C1917] leading-[1.15]">
+              <h2 className="font-serif text-3xl sm:text-4xl font-semibold text-[#1C1917] dark:text-[#EDF2F8] leading-[1.15]">
                 {focusedArticle.title}
               </h2>
             </div>

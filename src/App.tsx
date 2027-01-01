@@ -11,7 +11,7 @@ import ShopView from "./components/ShopView";
 import NotebookView from "./components/NotebookView";
 import QandAView from "./components/QandAView";
 import SupportView from "./components/SupportView";
-import Footer, { FooterTarget } from "./components/ui/Footer";
+import Footer, { FooterTarget, SkyMode } from "./components/ui/Footer";
 import {
   Article,
   Video,
@@ -81,9 +81,38 @@ function App() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isGalleryFocused, setIsGalleryFocused] = useState(false);
 
+  // Time-of-day sky mode shared between footer and entire page
+  const [clockDate, setClockDate] = useState<Date>(() => new Date());
+  const [skyOverride, setSkyOverride] = useState<SkyMode | null>(null);
+  const skyMode: SkyMode =
+    skyOverride ?? (clockDate.getHours() >= 6 && clockDate.getHours() < 19 ? "day" : "night");
+
   // Reader Preferences (preserved across articles)
-  const [readingTheme, setReadingTheme] = useState<ReadingTheme>("standard");
+  const [readingTheme, setReadingTheme] = useState<ReadingTheme>(() =>
+    skyMode === "night" ? "high-contrast" : "standard"
+  );
   const [textSize, setTextSize] = useState<TextSize>("base");
+
+  useEffect(() => {
+    const id = window.setInterval(() => setClockDate(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", skyMode === "night");
+    setReadingTheme(skyMode === "night" ? "high-contrast" : "standard");
+    return () => {
+      document.documentElement.classList.remove("dark");
+    };
+  }, [skyMode]);
+
+  const handleToggleSky = () => {
+    setSkyOverride((prev) => {
+      const current: SkyMode =
+        prev ?? (clockDate.getHours() >= 6 && clockDate.getHours() < 19 ? "day" : "night");
+      return current === "day" ? "night" : "day";
+    });
+  };
 
   const isSupporter = isUserSupporter(currentUser);
   const canOpenWriterDesk =
@@ -419,14 +448,16 @@ function App() {
   const themeStyles: Record<ReadingTheme, string> = {
     standard: "bg-[#FAF8F4] text-[#1C1917]",
     "editorial-sepia": "bg-[#F4EAD5] text-[#3B2F22]",
-    "high-contrast": "bg-[#111513] text-[#ECE8E0]",
+    "high-contrast": "bg-[#0C1422] text-[#EDF2F8]",
   };
 
   return (
     <div
       id="root-app-container"
-      className={`min-h-screen w-full overflow-x-hidden flex flex-col font-sans transition-colors duration-300 ${
-        activeArticle ? themeStyles[readingTheme] : "bg-[#FAF8F4] text-[#1C1917]"
+      className={`min-h-screen w-full overflow-x-hidden flex flex-col font-sans transition-colors duration-700 ${
+        activeArticle
+          ? themeStyles[readingTheme]
+          : "bg-[#FAF8F4] text-[#1C1917] dark:bg-[#0C1422] dark:text-[#EDF2F8]"
       }`}
     >
       {/* Standalone Admin Portal */}
@@ -479,6 +510,11 @@ function App() {
               }}
               isAuthorMode={isAuthorMode}
               isShopMode={isShopOpen}
+              skyMode={skyMode}
+              clockDate={clockDate}
+              isManualOverride={skyOverride !== null}
+              onToggleSky={handleToggleSky}
+              onResetToClock={() => setSkyOverride(null)}
             />
           </div>
 
@@ -576,7 +612,7 @@ function App() {
               {/* Calm Mobile-First Journalist Masthead (above the masonry wall) */}
               {currentCategory === "all" && !searchQuery.trim() && (
                 <section
-                  className={`relative w-full border-b border-[#E6E0D6] overflow-hidden transition-opacity duration-700 ${
+                  className={`relative w-full border-b border-[#E6E0D6] dark:border-[#203049] overflow-hidden transition-[opacity,border-color] duration-700 ${
                     isGalleryFocused ? "opacity-[0.06] pointer-events-none" : "opacity-100"
                   }`}
                 >
@@ -589,22 +625,22 @@ function App() {
                         muted
                         loop
                         playsInline
-                        className="w-full h-full object-cover opacity-[0.12]"
+                        className="w-full h-full object-cover opacity-[0.12] dark:opacity-[0.18]"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-b from-[#FAF8F4]/72 via-[#FAF8F4]/86 to-[#FAF8F4]" />
+                      <div className="absolute inset-0 bg-gradient-to-b from-[#FAF8F4]/75 via-[#FAF8F4]/85 to-[#FAF8F4] dark:from-[#0C1422]/75 dark:via-[#0C1422]/90 dark:to-[#0C1422]" />
                     </div>
                   )}
 
                   <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-9 sm:py-14 text-center">
-                    <p className="text-[12px] sm:text-[12.5px] font-medium tracking-wide text-[#2F5A45] mb-2">
+                    <p className="text-[12px] sm:text-[12.5px] font-medium tracking-wide text-[#2F5A45] dark:text-[#8CB5F0] mb-2">
                       {siteSettings.volumeNumber || "Volume 1"}
-                      <span className="mx-2 text-[#B8B0A2]" aria-hidden="true">·</span>
+                      <span className="mx-2 text-[#B8B0A2] dark:text-[#4C6282]" aria-hidden="true">·</span>
                       {siteSettings.issueEdition || "Wisdom & Grounded Knowledge"}
                     </p>
-                    <h1 className="font-serif text-[2.15rem] sm:text-5xl lg:text-[3.35rem] font-semibold text-[#1C1917] leading-[1.08] tracking-tight text-balance">
+                    <h1 className="font-serif text-[2.15rem] sm:text-5xl lg:text-[3.35rem] font-semibold text-[#1C1917] dark:text-[#EDF2F8] leading-[1.08] tracking-tight text-balance">
                       A calmer place for wisdom and clear thinking.
                     </h1>
-                    <p className="mt-3 text-[14.5px] sm:text-base text-[#5B564F] leading-relaxed max-w-lg mx-auto font-normal">
+                    <p className="mt-3 text-[14.5px] sm:text-base text-[#5B564F] dark:text-[#A4B4CB] leading-relaxed max-w-lg mx-auto font-normal">
                       Independent long-form essays on science, technology, society, and everyday life — always free to read.
                     </p>
                   </div>
@@ -627,8 +663,8 @@ function App() {
                           onClick={() => setCategory(tab.value)}
                           className={`text-[14px] min-h-[40px] px-0.5 pb-1 border-b-[1.5px] transition-colors whitespace-nowrap shrink-0 flex items-center ${
                             isActive
-                              ? "border-[#2F5A45] text-[#1C1917] font-medium"
-                              : "border-transparent text-[#635E56] hover:text-[#1C1917]"
+                              ? "border-[#2F5A45] text-[#1C1917] dark:border-[#8CB5F0] dark:text-[#EDF2F8] font-medium"
+                              : "border-transparent text-[#635E56] hover:text-[#1C1917] dark:text-[#9CB0CA] dark:hover:text-[#EDF2F8]"
                           }`}
                         >
                           {tab.label}
@@ -638,20 +674,20 @@ function App() {
                   </div>
 
                   <div className="relative w-full md:w-64 shrink-0">
-                    <Search className="w-4 h-4 text-[#8A8378] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="w-4 h-4 text-[#8A8378] dark:text-[#7E94B2] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       id="frontpage-search-input"
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search essays..."
-                      className="w-full min-h-[42px] pl-9 pr-9 py-2 rounded-full bg-white border border-[#DFD8CC] text-sm text-[#1C1917] placeholder-[#8E877D] focus:outline-none focus:border-[#2F5A45] transition-colors"
+                      className="w-full min-h-[42px] pl-9 pr-9 py-2 rounded-full bg-white dark:bg-[#121C2E] border border-[#DFD8CC] dark:border-[#24344E] text-sm text-[#1C1917] dark:text-[#EDF2F8] placeholder-[#8E877D] dark:placeholder-[#7A8EA9] focus:outline-none focus:border-[#2F5A45] dark:focus:border-[#8CB5F0] transition-colors"
                     />
                     {searchQuery && (
                       <button
                         onClick={() => setSearchQuery("")}
                         aria-label="Clear search"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[32px] min-h-[32px] flex items-center justify-center text-[#8A8378] hover:text-[#1C1917]"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[32px] min-h-[32px] flex items-center justify-center text-[#8A8378] hover:text-[#1C1917] dark:text-[#9CB0CA] dark:hover:text-[#EDF2F8]"
                       >
                         <X className="w-3.5 h-3.5" />
                       </button>
@@ -662,7 +698,7 @@ function App() {
                 {/* Subtle interaction note */}
                 {showCuratedDecor && (
                   <p
-                    className={`text-[12px] sm:text-[12.5px] text-[#7A7368] text-center sm:text-left transition-opacity duration-700 ${
+                    className={`text-[12px] sm:text-[12.5px] text-[#7A7368] dark:text-[#8CA0BC] text-center sm:text-left transition-opacity duration-700 ${
                       isGalleryFocused ? "opacity-0" : "opacity-100"
                     }`}
                   >
@@ -673,11 +709,11 @@ function App() {
                 {/* Pinterest-Style Editorial Masonry Grid */}
                 <section id="wire-releases-section">
                   {filteredArticles.length === 0 ? (
-                    <div className="text-center py-16 border border-dashed border-[#DFD8CC] rounded-xl bg-white/50">
-                      <h3 className="font-serif text-2xl font-semibold text-[#1C1917]">
+                    <div className="text-center py-16 border border-dashed border-[#DFD8CC] dark:border-[#24344E] rounded-xl bg-white/50 dark:bg-[#121C2E]/60">
+                      <h3 className="font-serif text-2xl font-semibold text-[#1C1917] dark:text-[#EDF2F8]">
                         No essays found
                       </h3>
-                      <p className="text-sm text-[#635E56] mt-2 max-w-md mx-auto">
+                      <p className="text-sm text-[#635E56] dark:text-[#A4B4CB] mt-2 max-w-md mx-auto">
                         Try another topic or clear your search to explore all essays.
                       </p>
                       <button
@@ -685,7 +721,7 @@ function App() {
                           setCategory("all");
                           setSearchQuery("");
                         }}
-                        className="mt-5 px-5 py-2.5 min-h-[44px] rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] text-sm font-medium transition-colors"
+                        className="mt-5 px-5 py-2.5 min-h-[44px] rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:hover:bg-[#A6C7F5] dark:text-[#0C1422] text-sm font-medium transition-colors"
                       >
                         Browse all essays
                       </button>
@@ -711,7 +747,14 @@ function App() {
             isGalleryFocused && !activeArticle ? "opacity-[0.06] pointer-events-none" : "opacity-100"
           }`}
         >
-          <Footer onNavigate={handleFooterNavigate} />
+          <Footer
+            onNavigate={handleFooterNavigate}
+            skyMode={skyMode}
+            clockDate={clockDate}
+            isManualOverride={skyOverride !== null}
+            onToggleSky={handleToggleSky}
+            onResetToClock={() => setSkyOverride(null)}
+          />
         </div>
       )}
 

@@ -124,29 +124,29 @@ export default function NotebookView({
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#E6E0D6]">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#E6E0D6] dark:border-[#22324A]">
         <div>
-          <p className="text-[12.5px] font-medium text-[#2F5A45] mb-2">Personal library</p>
-          <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-[#1C1917] leading-tight">
+          <p className="text-[12.5px] font-medium text-[#2F5A45] dark:text-[#8CB5F0] mb-2">Personal library</p>
+          <h1 className="font-serif text-4xl sm:text-5xl font-semibold text-[#1C1917] dark:text-[#EDF2F8] leading-tight">
             Notebook
           </h1>
-          <p className="text-[15px] text-[#5B564F] mt-2 max-w-xl leading-relaxed">
+          <p className="text-[15px] text-[#5B564F] dark:text-[#A4B4CB] mt-2 max-w-xl leading-relaxed">
             Every passage you’ve highlighted, private note you’ve kept, and essay you’ve bookmarked—all in one quiet place.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {exportMsg && (
-            <span className="text-xs font-medium text-[#2F5A45] mr-1 inline-flex items-center gap-1">
+            <span className="text-xs font-medium text-[#2F5A45] dark:text-[#8CB5F0] mr-1 inline-flex items-center gap-1">
               <Check className="w-3.5 h-3.5" /> {exportMsg}
             </span>
           )}
           <button
             onClick={() => handleExport("md")}
             disabled={isSupporter && filteredHighlights.length === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#DFD8CC] bg-white hover:border-[#2F5A45] text-xs font-medium text-[#1C1917] disabled:opacity-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[#DFD8CC] dark:border-[#263854] bg-white dark:bg-[#121C2E] hover:border-[#2F5A45] dark:hover:border-[#8CB5F0] text-xs font-medium text-[#1C1917] dark:text-[#EDF2F8] disabled:opacity-50 transition-colors whitespace-nowrap"
           >
-            <Download className="w-3.5 h-3.5 text-[#2F5A45]" />
+            <Download className="w-3.5 h-3.5 text-[#2F5A45] dark:text-[#8CB5F0]" />
             {isSupporter ? "Export Markdown" : "Export (Supporter)"}
           </button>
         </div>
@@ -159,8 +159,8 @@ export default function NotebookView({
             onClick={() => setTab("notes")}
             className={`text-sm pb-1 border-b-[1.5px] transition-colors whitespace-nowrap tabular-nums ${
               tab === "notes"
-                ? "border-[#2F5A45] text-[#1C1917] font-medium"
-                : "border-transparent text-[#635E56] hover:text-[#1C1917]"
+                ? "border-[#2F5A45] text-[#1C1917] dark:border-[#8CB5F0] dark:text-[#EDF2F8] font-medium"
+                : "border-transparent text-[#635E56] hover:text-[#1C1917] dark:text-[#9CB0CA] dark:hover:text-[#EDF2F8]"
             }`}
           >
             Highlights & Notes ({highlights.length})
@@ -169,8 +169,8 @@ export default function NotebookView({
             onClick={() => setTab("saved")}
             className={`text-sm pb-1 border-b-[1.5px] transition-colors whitespace-nowrap tabular-nums ${
               tab === "saved"
-                ? "border-[#2F5A45] text-[#1C1917] font-medium"
-                : "border-transparent text-[#635E56] hover:text-[#1C1917]"
+                ? "border-[#2F5A45] text-[#1C1917] dark:border-[#8CB5F0] dark:text-[#EDF2F8] font-medium"
+                : "border-transparent text-[#635E56] hover:text-[#1C1917] dark:text-[#9CB0CA] dark:hover:text-[#EDF2F8]"
             }`}
           >
             Saved Essays ({savedArticles.length})
@@ -180,10 +180,10 @@ export default function NotebookView({
         {!isSupporter && tab === "notes" && (
           <button
             onClick={onNavigateSupport}
-            className="text-xs text-[#635E56] hover:text-[#2F5A45] transition-colors tabular-nums text-left sm:text-right"
+            className="text-xs text-[#635E56] dark:text-[#9CB0CA] hover:text-[#2F5A45] dark:hover:text-[#8CB5F0] transition-colors tabular-nums text-left sm:text-right"
           >
             Free tier: {highlights.length}/{FREE_HIGHLIGHT_LIMIT} highlights ·{" "}
-            <span className="underline underline-offset-2 text-[#2F5A45]">Unlock unlimited</span>
+            <span className="underline underline-offset-2 text-[#2F5A45] dark:text-[#8CB5F0]">Unlock unlimited</span>
           </button>
         )}
       </div>
@@ -193,19 +193,19 @@ export default function NotebookView({
           {highlights.length > 0 && (
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <div className="relative flex-1 max-w-sm">
-                <Search className="w-4 h-4 text-[#8A8378] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-4 h-4 text-[#8A8378] dark:text-[#7E94B2] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search quotes or notes..."
-                  className="w-full pl-9 pr-8 py-2 rounded-md bg-white border border-[#DFD8CC] text-sm text-[#1C1917] placeholder-[#8E877D] focus:outline-none focus:border-[#2F5A45]"
+                  className="w-full pl-9 pr-8 py-2 rounded-md bg-white dark:bg-[#121C2E] border border-[#DFD8CC] dark:border-[#24344E] text-sm text-[#1C1917] dark:text-[#EDF2F8] placeholder-[#8E877D] dark:placeholder-[#7A8EA9] focus:outline-none focus:border-[#2F5A45] dark:focus:border-[#8CB5F0]"
                 />
                 {search && (
                   <button
                     onClick={() => setSearch("")}
                     aria-label="Clear search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A8378] hover:text-[#1C1917]"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A8378] dark:text-[#9CB0CA] hover:text-[#1C1917] dark:hover:text-[#EDF2F8]"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -216,7 +216,7 @@ export default function NotebookView({
                 <select
                   value={articleFilter}
                   onChange={(e) => setArticleFilter(e.target.value)}
-                  className="px-3 py-2 rounded-md bg-white border border-[#DFD8CC] text-sm text-[#1C1917] focus:outline-none focus:border-[#2F5A45] max-w-xs"
+                  className="px-3 py-2 rounded-md bg-white dark:bg-[#121C2E] border border-[#DFD8CC] dark:border-[#24344E] text-sm text-[#1C1917] dark:text-[#EDF2F8] focus:outline-none focus:border-[#2F5A45] dark:focus:border-[#8CB5F0] max-w-xs"
                 >
                   <option value="all">All essays</option>
                   {uniqueAnnotatedArticles.map(([id, title]) => (
@@ -230,18 +230,18 @@ export default function NotebookView({
           )}
 
           {filteredHighlights.length === 0 ? (
-            <div className="py-16 px-6 text-center rounded-lg border border-dashed border-[#DFD8CC] bg-white/50">
-              <h3 className="font-serif text-2xl font-semibold text-[#1C1917]">
+            <div className="py-16 px-6 text-center rounded-lg border border-dashed border-[#DFD8CC] dark:border-[#24344E] bg-white/50 dark:bg-[#121C2E]/60">
+              <h3 className="font-serif text-2xl font-semibold text-[#1C1917] dark:text-[#EDF2F8]">
                 {highlights.length === 0 ? "Your notebook is quiet for now" : "No matching highlights"}
               </h3>
-              <p className="text-sm text-[#635E56] mt-2 max-w-md mx-auto leading-relaxed">
+              <p className="text-sm text-[#635E56] dark:text-[#A4B4CB] mt-2 max-w-md mx-auto leading-relaxed">
                 {highlights.length === 0
                   ? "Open any essay and select a sentence that stays with you to highlight it or jot down a private note."
                   : "Try clearing your search or choosing another essay."}
               </p>
               <button
                 onClick={highlights.length === 0 ? onBrowseJournal : () => { setSearch(""); setArticleFilter("all"); }}
-                className="mt-5 px-5 py-2 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] text-sm font-medium transition-colors"
+                className="mt-5 px-5 py-2 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:hover:bg-[#A6C7F5] dark:text-[#0C1422] text-sm font-medium transition-colors"
               >
                 {highlights.length === 0 ? "Browse essays" : "Clear filters"}
               </button>
@@ -256,14 +256,14 @@ export default function NotebookView({
                 return (
                   <article
                     key={h.id}
-                    className="p-6 rounded-lg bg-white border border-[#E6E0D6] space-y-3"
+                    className="p-6 rounded-lg bg-white dark:bg-[#121C2E] border border-[#E6E0D6] dark:border-[#22324A] space-y-3"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#635E56]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#635E56] dark:text-[#9CB0CA]">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${swatch.dot}`} />
                         <button
                           onClick={() => targetArticle && onSelectArticle(targetArticle)}
-                          className="font-medium text-[#1C1917] hover:text-[#2F5A45] transition-colors truncate inline-flex items-center gap-1"
+                          className="font-medium text-[#1C1917] dark:text-[#EDF2F8] hover:text-[#2F5A45] dark:hover:text-[#8CB5F0] transition-colors truncate inline-flex items-center gap-1"
                         >
                           <span className="truncate">{h.articleTitle}</span>
                           <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
@@ -272,7 +272,7 @@ export default function NotebookView({
                       <span className="tabular-nums shrink-0">{h.createdAt}</span>
                     </div>
 
-                    <blockquote className="font-serif italic text-lg leading-relaxed text-[#1C1917]">
+                    <blockquote className="font-serif italic text-lg leading-relaxed text-[#1C1917] dark:text-[#EDF2F8]">
                       “{h.quote}”
                     </blockquote>
 
@@ -284,12 +284,12 @@ export default function NotebookView({
                           value={editNote}
                           onChange={(e) => setEditNote(e.target.value)}
                           placeholder="Write your reflection..."
-                          className="w-full p-3 rounded-md bg-[#FAF8F4] border border-[#DFD8CC] text-sm text-[#1C1917] focus:outline-none focus:border-[#2F5A45]"
+                          className="w-full p-3 rounded-md bg-[#FAF8F4] dark:bg-[#0C1422] border border-[#DFD8CC] dark:border-[#24344E] text-sm text-[#1C1917] dark:text-[#EDF2F8] focus:outline-none focus:border-[#2F5A45] dark:focus:border-[#8CB5F0]"
                         />
                         <div className="flex justify-end gap-2">
                           <button
                             onClick={() => setEditingId(null)}
-                            className="px-3 py-1 text-xs text-[#635E56] hover:text-[#1C1917]"
+                            className="px-3 py-1 text-xs text-[#635E56] dark:text-[#9CB0CA] hover:text-[#1C1917] dark:hover:text-[#EDF2F8]"
                           >
                             Cancel
                           </button>
@@ -298,14 +298,14 @@ export default function NotebookView({
                               onUpdateHighlight(h.id, { note: editNote.trim() || undefined });
                               setEditingId(null);
                             }}
-                            className="px-3.5 py-1 rounded-full bg-[#2F5A45] text-white text-xs font-medium"
+                            className="px-3.5 py-1 rounded-full bg-[#2F5A45] dark:bg-[#8CB5F0] text-white dark:text-[#0C1422] text-xs font-medium"
                           >
                             Save note
                           </button>
                         </div>
                       </div>
                     ) : h.note ? (
-                      <div className="pt-3 border-t border-[#EEE8DE] text-sm text-[#524E47] leading-relaxed">
+                      <div className="pt-3 border-t border-[#EEE8DE] dark:border-[#22324A] text-sm text-[#524E47] dark:text-[#C0CEE2] leading-relaxed">
                         {h.note}
                       </div>
                     ) : null}
@@ -317,14 +317,14 @@ export default function NotebookView({
                             setEditingId(h.id);
                             setEditNote(h.note || "");
                           }}
-                          className="inline-flex items-center gap-1 text-[#635E56] hover:text-[#2F5A45]"
+                          className="inline-flex items-center gap-1 text-[#635E56] dark:text-[#9CB0CA] hover:text-[#2F5A45] dark:hover:text-[#8CB5F0]"
                         >
                           <Pencil className="w-3.5 h-3.5" />
                           {h.note ? "Edit note" : "Add note"}
                         </button>
                         <button
                           onClick={() => onDeleteHighlight(h.id)}
-                          className="inline-flex items-center gap-1 text-[#635E56] hover:text-[#9A3412]"
+                          className="inline-flex items-center gap-1 text-[#635E56] dark:text-[#9CB0CA] hover:text-[#9A3412] dark:hover:text-[#F29C8E]"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                           Remove
@@ -338,14 +338,14 @@ export default function NotebookView({
           )}
         </div>
       ) : savedArticles.length === 0 ? (
-        <div className="py-16 px-6 text-center rounded-lg border border-dashed border-[#DFD8CC] bg-white/50">
-          <h3 className="font-serif text-2xl font-semibold text-[#1C1917]">No saved essays yet</h3>
-          <p className="text-sm text-[#635E56] mt-2 max-w-md mx-auto leading-relaxed">
+        <div className="py-16 px-6 text-center rounded-lg border border-dashed border-[#DFD8CC] dark:border-[#24344E] bg-white/50 dark:bg-[#121C2E]/60">
+          <h3 className="font-serif text-2xl font-semibold text-[#1C1917] dark:text-[#EDF2F8]">No saved essays yet</h3>
+          <p className="text-sm text-[#635E56] dark:text-[#A4B4CB] mt-2 max-w-md mx-auto leading-relaxed">
             Tap the bookmark icon on any essay to keep it ready here whenever you want to read slowly.
           </p>
           <button
             onClick={onBrowseJournal}
-            className="mt-5 px-5 py-2 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] text-sm font-medium transition-colors"
+            className="mt-5 px-5 py-2 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] dark:bg-[#8CB5F0] dark:hover:bg-[#A6C7F5] dark:text-[#0C1422] text-sm font-medium transition-colors"
           >
             Browse essays
           </button>

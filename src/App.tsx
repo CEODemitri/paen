@@ -1,11 +1,10 @@
 import { useState, useEffect, MouseEvent } from "react";
 import "./App.css";
 import EditorialHeader, { PrimaryView } from "./components/EditorialHeader";
-import EditorialHero from "./components/EditorialHero";
 import AdminPortal from "./components/AdminPortal";
 import AuthorPortal from "./components/AuthorPortal";
 import AuthModal from "./components/AuthModal";
-import ArticleCard from "./components/ArticleCard";
+import MasonryGallery from "./components/MasonryGallery";
 import ArticleDetail from "./components/ArticleDetail";
 import VideoBroadcast from "./components/VideoBroadcast";
 import ShopView from "./components/ShopView";
@@ -80,6 +79,7 @@ function App() {
   const [isAdminMode, setIsAdminMode] = useState(false);
   const [isAuthorMode, setIsAuthorMode] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isGalleryFocused, setIsGalleryFocused] = useState(false);
 
   // Reader Preferences (preserved across articles)
   const [readingTheme, setReadingTheme] = useState<ReadingTheme>("standard");
@@ -410,13 +410,11 @@ function App() {
     return true;
   });
 
-  const showLeadHero =
+  const showCuratedDecor =
     activeView === "journal" &&
     currentCategory === "all" &&
     !searchQuery.trim() &&
     filteredArticles.length > 0;
-  const leadArticle = showLeadHero ? filteredArticles[0] : null;
-  const gridArticles = showLeadHero ? filteredArticles.slice(1) : filteredArticles;
 
   const themeStyles: Record<ReadingTheme, string> = {
     standard: "bg-[#FAF8F4] text-[#1C1917]",
@@ -427,7 +425,7 @@ function App() {
   return (
     <div
       id="root-app-container"
-      className={`min-h-screen w-full flex flex-col font-sans transition-colors duration-300 ${
+      className={`min-h-screen w-full overflow-x-hidden flex flex-col font-sans transition-colors duration-300 ${
         activeArticle ? themeStyles[readingTheme] : "bg-[#FAF8F4] text-[#1C1917]"
       }`}
     >
@@ -453,30 +451,36 @@ function App() {
         </main>
       ) : (
         <>
-          <EditorialHeader
-            activeView={activeView}
-            onNavigateView={navigateToView}
-            onAdminToggle={() => {
-              setIsAdminMode(true);
-              setIsAuthorMode(false);
-              setActiveArticle(null);
-              setIsShopOpen(false);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            isAdminMode={isAdminMode}
-            onOpenAuth={() => setIsAuthModalOpen(true)}
-            currentUser={currentUser}
-            onLogout={handleLogout}
-            onOpenAuthorDesk={() => {
-              setIsAuthorMode((prev) => !prev);
-              setIsAdminMode(false);
-              setActiveArticle(null);
-              setIsShopOpen(false);
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            isAuthorMode={isAuthorMode}
-            isShopMode={isShopOpen}
-          />
+          <div
+            className={`sticky top-0 z-40 transition-opacity duration-700 ${
+              isGalleryFocused && !activeArticle ? "opacity-[0.06] pointer-events-none" : "opacity-100"
+            }`}
+          >
+            <EditorialHeader
+              activeView={activeView}
+              onNavigateView={navigateToView}
+              onAdminToggle={() => {
+                setIsAdminMode(true);
+                setIsAuthorMode(false);
+                setActiveArticle(null);
+                setIsShopOpen(false);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              isAdminMode={isAdminMode}
+              onOpenAuth={() => setIsAuthModalOpen(true)}
+              currentUser={currentUser}
+              onLogout={handleLogout}
+              onOpenAuthorDesk={() => {
+                setIsAuthorMode((prev) => !prev);
+                setIsAdminMode(false);
+                setActiveArticle(null);
+                setIsShopOpen(false);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              isAuthorMode={isAuthorMode}
+              isShopMode={isShopOpen}
+            />
+          </div>
 
           {isAuthorMode && currentUser && canOpenWriterDesk ? (
             <main className="flex-grow">
@@ -569,9 +573,13 @@ function App() {
             </main>
           ) : (
             <main className="flex-grow w-full">
-              {/* Serene Welcome Masthead (only on home) */}
+              {/* Calm Mobile-First Journalist Masthead (above the masonry wall) */}
               {currentCategory === "all" && !searchQuery.trim() && (
-                <section className="relative w-full border-b border-[#E6E0D6] overflow-hidden">
+                <section
+                  className={`relative w-full border-b border-[#E6E0D6] overflow-hidden transition-opacity duration-700 ${
+                    isGalleryFocused ? "opacity-[0.06] pointer-events-none" : "opacity-100"
+                  }`}
+                >
                   {siteSettings.heroVideoUrl && (
                     <div className="absolute inset-0 pointer-events-none">
                       <video
@@ -581,88 +589,91 @@ function App() {
                         muted
                         loop
                         playsInline
-                        className="w-full h-full object-cover opacity-[0.14]"
+                        className="w-full h-full object-cover opacity-[0.12]"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-b from-[#FAF8F4]/70 via-[#FAF8F4]/85 to-[#FAF8F4]" />
+                      <div className="absolute inset-0 bg-gradient-to-b from-[#FAF8F4]/72 via-[#FAF8F4]/86 to-[#FAF8F4]" />
                     </div>
                   )}
 
-                  <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20 text-center">
-                    <p className="text-[12.5px] font-medium tracking-wide text-[#2F5A45] mb-3">
+                  <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-9 sm:py-14 text-center">
+                    <p className="text-[12px] sm:text-[12.5px] font-medium tracking-wide text-[#2F5A45] mb-2">
                       {siteSettings.volumeNumber || "Volume 1"}
                       <span className="mx-2 text-[#B8B0A2]" aria-hidden="true">·</span>
                       {siteSettings.issueEdition || "Wisdom & Grounded Knowledge"}
                     </p>
-                    <h1 className="font-serif text-4xl sm:text-5xl lg:text-[3.5rem] font-semibold text-[#1C1917] leading-[1.1] tracking-tight">
+                    <h1 className="font-serif text-[2.15rem] sm:text-5xl lg:text-[3.35rem] font-semibold text-[#1C1917] leading-[1.08] tracking-tight text-balance">
                       A calmer place for wisdom and clear thinking.
                     </h1>
-                    <p className="mt-4 text-base sm:text-lg text-[#5B564F] leading-relaxed max-w-xl mx-auto font-normal">
+                    <p className="mt-3 text-[14.5px] sm:text-base text-[#5B564F] leading-relaxed max-w-lg mx-auto font-normal">
                       Independent long-form essays on science, technology, society, and everyday life — always free to read.
                     </p>
                   </div>
                 </section>
               )}
 
-              <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-14">
-                {/* Featured Lead Story */}
-                {leadArticle && (
-                  <EditorialHero
-                    leadArticle={leadArticle}
-                    bookmarks={bookmarks}
-                    onBookmarkToggle={handleBookmarkToggle}
-                    onSelectArticle={handleSelectArticle}
-                  />
-                )}
-
-                {/* Unified Filter & Search Strip */}
-                <section id="wire-releases-section" className={leadArticle ? "pt-10 border-t border-[#E6E0D6]" : ""}>
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-10">
-                    {/* Category Tabs */}
-                    <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-                      {CATEGORY_TABS.map((tab) => {
-                        const isActive = currentCategory === tab.value;
-                        return (
-                          <button
-                            key={tab.value}
-                            onClick={() => setCategory(tab.value)}
-                            className={`text-[14px] pb-1 border-b-[1.5px] transition-colors whitespace-nowrap ${
-                              isActive
-                                ? "border-[#2F5A45] text-[#1C1917] font-medium"
-                                : "border-transparent text-[#635E56] hover:text-[#1C1917]"
-                            }`}
-                          >
-                            {tab.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Clean Single Search Input */}
-                    <div className="relative w-full md:w-64 shrink-0">
-                      <Search className="w-4 h-4 text-[#8A8378] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        id="frontpage-search-input"
-                        type="text"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search essays..."
-                        className="w-full pl-9 pr-8 py-2 rounded-md bg-white border border-[#DFD8CC] text-sm text-[#1C1917] placeholder-[#8E877D] focus:outline-none focus:border-[#2F5A45] transition-colors"
-                      />
-                      {searchQuery && (
+              <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 sm:space-y-8">
+                {/* Quiet Topic Filter & Search Strip */}
+                <div
+                  className={`flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4 transition-opacity duration-700 ${
+                    isGalleryFocused ? "opacity-[0.06] pointer-events-none" : "opacity-100"
+                  }`}
+                >
+                  <div className="flex items-center gap-x-5 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+                    {CATEGORY_TABS.map((tab) => {
+                      const isActive = currentCategory === tab.value;
+                      return (
                         <button
-                          onClick={() => setSearchQuery("")}
-                          aria-label="Clear search"
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A8378] hover:text-[#1C1917]"
+                          key={tab.value}
+                          onClick={() => setCategory(tab.value)}
+                          className={`text-[14px] min-h-[40px] px-0.5 pb-1 border-b-[1.5px] transition-colors whitespace-nowrap shrink-0 flex items-center ${
+                            isActive
+                              ? "border-[#2F5A45] text-[#1C1917] font-medium"
+                              : "border-transparent text-[#635E56] hover:text-[#1C1917]"
+                          }`}
                         >
-                          <X className="w-3.5 h-3.5" />
+                          {tab.label}
                         </button>
-                      )}
-                    </div>
+                      );
+                    })}
                   </div>
 
-                  {/* Stories Grid */}
-                  {gridArticles.length === 0 ? (
-                    <div className="text-center py-16 border border-dashed border-[#DFD8CC] rounded-lg bg-white/50">
+                  <div className="relative w-full md:w-64 shrink-0">
+                    <Search className="w-4 h-4 text-[#8A8378] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      id="frontpage-search-input"
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search essays..."
+                      className="w-full min-h-[42px] pl-9 pr-9 py-2 rounded-full bg-white border border-[#DFD8CC] text-sm text-[#1C1917] placeholder-[#8E877D] focus:outline-none focus:border-[#2F5A45] transition-colors"
+                    />
+                    {searchQuery && (
+                      <button
+                        onClick={() => setSearchQuery("")}
+                        aria-label="Clear search"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 min-w-[32px] min-h-[32px] flex items-center justify-center text-[#8A8378] hover:text-[#1C1917]"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Subtle interaction note */}
+                {showCuratedDecor && (
+                  <p
+                    className={`text-[12px] sm:text-[12.5px] text-[#7A7368] text-center sm:text-left transition-opacity duration-700 ${
+                      isGalleryFocused ? "opacity-0" : "opacity-100"
+                    }`}
+                  >
+                    Tap any photograph to read, or press and hold to reveal and step inside.
+                  </p>
+                )}
+
+                {/* Pinterest-Style Editorial Masonry Grid */}
+                <section id="wire-releases-section">
+                  {filteredArticles.length === 0 ? (
+                    <div className="text-center py-16 border border-dashed border-[#DFD8CC] rounded-xl bg-white/50">
                       <h3 className="font-serif text-2xl font-semibold text-[#1C1917]">
                         No essays found
                       </h3>
@@ -674,24 +685,18 @@ function App() {
                           setCategory("all");
                           setSearchQuery("");
                         }}
-                        className="mt-5 px-4 py-2 rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] text-sm font-medium transition-colors"
+                        className="mt-5 px-5 py-2.5 min-h-[44px] rounded-full bg-[#2F5A45] hover:bg-[#254937] text-[#FAF8F4] text-sm font-medium transition-colors"
                       >
                         Browse all essays
                       </button>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-12">
-                      {gridArticles.map((art) => (
-                        <ArticleCard
-                          key={art.id}
-                          article={art}
-                          density="grid"
-                          isBookmarked={bookmarks.includes(art.id)}
-                          onBookmarkToggle={handleBookmarkToggle}
-                          onSelect={() => handleSelectArticle(art)}
-                        />
-                      ))}
-                    </div>
+                    <MasonryGallery
+                      articles={filteredArticles}
+                      showDecor={showCuratedDecor}
+                      onSelectArticle={handleSelectArticle}
+                      onFocusStageChange={setIsGalleryFocused}
+                    />
                   )}
                 </section>
               </div>
@@ -700,7 +705,15 @@ function App() {
         </>
       )}
 
-      {!isAdminMode && <Footer onNavigate={handleFooterNavigate} />}
+      {!isAdminMode && (
+        <div
+          className={`transition-opacity duration-700 ${
+            isGalleryFocused && !activeArticle ? "opacity-[0.06] pointer-events-none" : "opacity-100"
+          }`}
+        >
+          <Footer onNavigate={handleFooterNavigate} />
+        </div>
+      )}
 
       <AuthModal
         isOpen={isAuthModalOpen}
